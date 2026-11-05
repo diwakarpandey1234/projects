@@ -20,7 +20,7 @@ public class ConversationController {
         this.conversationService = conversationService;
     }
 
-    @PostMapping("/")
+    @PostMapping
     public ResponseEntity<ConversationResponse> createConversation(
             Authentication authentication,
             @Valid @RequestBody

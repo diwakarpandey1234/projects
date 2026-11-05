@@ -13,7 +13,6 @@ import com.example.messengerapplication.repository.MessageRepository;
 import com.example.messengerapplication.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -69,6 +68,46 @@ public class MessageService {
         Message message = new Message(content,sender,conversation.get());
 
         Message savedMessage=messageRepository.save(message);
+
+        return toResponse(savedMessage);
+
+    }
+
+
+    public MessageResponse sendMessage(
+            String authenticatedUsername,
+            Long conversationId,
+            String content
+    ){
+        User sender = userRepository
+                .findByUsernameIgnoreCase(authenticatedUsername);
+        if(sender == null){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender not found");
+        }
+
+        Optional<Conversation> conversation = conversationRepository
+                .findById(conversationId);
+
+        if(conversation.get() == null){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
+        }
+
+        Long senderId = sender.getId();
+
+
+        boolean isParticipant =
+                conversation.get().getId().equals(senderId) || conversation.get().getUserTwo().getId().equals(senderId);
+
+        if(!isParticipant){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender or Receiver not found");
+        }
+
+        Message message = new Message();
+        message.setContent(content.trim());
+        message.setSender(sender);
+        message.setConversation(conversation.get());
+
+        Message savedMessage = messageRepository.save(message);
 
         return toResponse(savedMessage);
 

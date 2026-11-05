@@ -1,7 +1,6 @@
 package com.example.messengerapplication.model;
 
 
-import ch.qos.logback.core.status.Status;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -24,7 +23,7 @@ import static java.time.LocalTime.now;
                         columnList = "conversation_id, created_at")
         }
 )
-public class Message {
+public class Message{
 
     @Id
     @GeneratedValue(strategy=GenerationType.IDENTITY)
