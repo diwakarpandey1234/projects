@@ -1,8 +1,10 @@
 package com.example.messengerapplication.controller;
 
 import com.example.messengerapplication.DTO.ConversationResponse;
+import com.example.messengerapplication.DTO.UnreadCountResponse;
 import com.example.messengerapplication.DTO.createConversationRequest;
 import com.example.messengerapplication.service.ConversationService;
+import com.example.messengerapplication.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -15,9 +17,11 @@ import org.springframework.web.bind.annotation.*;
 public class ConversationController {
 
     private final ConversationService conversationService;
+    private final MessageService messageService;
 
-    public ConversationController(ConversationService conversationService) {
+    public ConversationController(ConversationService conversationService, MessageService messageService) {
         this.conversationService = conversationService;
+        this.messageService = messageService;
     }
 
     @PostMapping
@@ -52,5 +56,18 @@ public class ConversationController {
         );
 
         return ResponseEntity.ok(conversations);
+    }
+
+    @GetMapping("/{conversationId}/unread-count")
+    public ResponseEntity<UnreadCountResponse> getUnreadCount(
+            Authentication authentication,
+            @PathVariable Long conversationId
+    ) {
+        UnreadCountResponse response = messageService.getUnreadCount(
+                authentication.getName(),
+                conversationId
+        );
+
+        return ResponseEntity.ok(response);
     }
 }

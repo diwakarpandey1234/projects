@@ -37,27 +37,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
-        try{
-//            if(token==null || !token.startsWith("Bearer ")) {
-//                filterChain.doFilter(request, response);
-//                return;
-//            }
-            String username=jwtService.extractUsername(token);
+        try {
+            if (!jwtService.isTokenValid(token)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            String username = jwtService.extractUsername(token);
 
-            if(SecurityContextHolder.
-                    getContext().
-                    getAuthentication()==null &&
-                    userRepository.findByUsernameIgnoreCase(username)
-                            !=null){
+            if (username != null &&
+                    SecurityContextHolder.getContext().getAuthentication() == null &&
+                    userRepository.findByUsernameIgnoreCase(username) != null) {
 
-                    UsernamePasswordAuthenticationToken authentication = new
-                            UsernamePasswordAuthenticationToken(username,
-                            null, Collections.emptyList());
+                UsernamePasswordAuthenticationToken authentication = new
+                        UsernamePasswordAuthenticationToken(username,
+                        null, Collections.emptyList());
 
-                    authentication.setDetails(
+                authentication.setDetails(
                         new WebAuthenticationDetailsSource()
                                 .buildDetails(request)
-                    );
+                );
 
                 SecurityContextHolder.getContext()
                         .setAuthentication(authentication);

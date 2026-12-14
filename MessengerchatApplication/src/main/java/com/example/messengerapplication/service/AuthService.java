@@ -88,13 +88,7 @@ public class AuthService {
 
         User user = userRepository.findByUsernameIgnoreCase(username);
 
-
-        boolean passwordMatches = passwordEncoder.matches(
-                requestDTO.getPassword(),
-                user.getPassword()
-        );
-
-        if (!passwordMatches) {
+        if (user == null || !passwordEncoder.matches(password, user.getPassword())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Invalid username or password"
@@ -105,7 +99,7 @@ public class AuthService {
 
         return new LoginResponseDTO(
                 token,
-                900,
+                jwtService.getExpirationSeconds(),
                 user.getUsername()
         );
 

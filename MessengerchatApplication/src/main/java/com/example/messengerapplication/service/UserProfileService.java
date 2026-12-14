@@ -25,11 +25,15 @@ public class UserProfileService {
 
         User user = userRepository
                 .findByUsernameIgnoreCase(authenticatedUsername);
-//                .orElseThrow(() -> new ResponseStatusException(
-//                        HttpStatus.NOT_FOUND, "User not found"));
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found");
+        }
 
-
-        String newUsername=updateProfileRequest.getUsername();
+        String newUsername = updateProfileRequest.getUsername().trim();
+        if (newUsername.length() < 3) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Username must be between 3 and 50 characters");
+        }
 
         if (userRepository.existsByUsernameIgnoreCaseAndIdNot(
                 newUsername, user.getId())) {
@@ -39,13 +43,13 @@ public class UserProfileService {
 
         user.setUsername(newUsername);
 
-        try{
+        try {
             User savedUser = userRepository.saveAndFlush(user);
 
             return new UserProfileResponse(
                     savedUser.getId(),
                     savedUser.getUsername(),
-                    savedUser.getUsername(),
+                    savedUser.getEmail(),
                     savedUser.getCreatedAt()
             );
         }catch(DataIntegrityViolationException e){

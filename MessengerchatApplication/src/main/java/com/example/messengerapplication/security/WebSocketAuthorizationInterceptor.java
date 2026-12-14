@@ -89,8 +89,8 @@ public class WebSocketAuthorizationInterceptor implements ChannelInterceptor {
              Optional<Conversation> conversation = conversationRepository
                      .findById(conversationId);
 
-             if (conversation == null) {
-                 throw new AccessDeniedException("Conversation NOt Found with this name  WEBSOCKETAUTHORIZATIONINTERCEPTOR");
+             if (conversation.isEmpty()) {
+                 throw new AccessDeniedException("Conversation not found");
              }
 
              Long currentUserId = currentUser.getId();

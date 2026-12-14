@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
-@Table(name="converstaions",
+@Table(name="conversations",
         uniqueConstraints={
          @UniqueConstraint(
                  name="uk_conversation_user_pair",

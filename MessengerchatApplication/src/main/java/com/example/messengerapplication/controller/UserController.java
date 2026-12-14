@@ -1,43 +1,42 @@
 package com.example.messengerapplication.controller;
 
-import com.example.messengerapplication.DTO.RegisterRequest;
+import com.example.messengerapplication.DTO.UpdateProfileRequest;
 import com.example.messengerapplication.DTO.UserProfileResponse;
 import com.example.messengerapplication.DTO.UserSearchResponseDTO;
 import com.example.messengerapplication.model.User;
 import com.example.messengerapplication.repository.UserRepository;
+import com.example.messengerapplication.service.UserProfileService;
 import com.example.messengerapplication.service.UserSearchService;
-import com.example.messengerapplication.service.UserService;
-import org.apache.tomcat.util.net.openssl.ciphers.Authentication;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 
 @RestController
 @RequestMapping("/api/v1/user")
 public class UserController {
-    @Autowired
-    private final UserService userService;
 
     private final UserSearchService userSearchService;
-    @Autowired
+    private final UserProfileService userProfileService;
     private final UserRepository userRepository;
 
-    public UserController(UserService userService, UserSearchService userSearchService, UserRepository userRepository) {
-        this.userService = userService;
+    public UserController(
+            UserSearchService userSearchService,
+            UserProfileService userProfileService,
+            UserRepository userRepository
+    ) {
         this.userSearchService = userSearchService;
+        this.userProfileService = userProfileService;
         this.userRepository = userRepository;
     }
 
     @GetMapping("/me")
     public UserProfileResponse getMyProfile(Authentication authentication) {
-        String username=authentication.name();
-        User user=userRepository.findByUsernameIgnoreCase(username);
-        if(user==null){
+        String username = authentication.getName();
+        User user = userRepository.findByUsernameIgnoreCase(username);
+        if (user == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Username not found");
         }
 
@@ -49,20 +48,26 @@ public class UserController {
         );
     }
 
-    @GetMapping("/search")
-    public Page<UserSearchResponseDTO> searchUser(Authentication authentication,
-                                                  String query,
-                                                  int page, int size
-                                                 ){
+    @PutMapping("/me")
+    public UserProfileResponse updateMyProfile(
+            Authentication authentication,
+            @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        return userProfileService.updateUserProfile(authentication.getName(), request);
+    }
 
+    @GetMapping("/search")
+    public Page<UserSearchResponseDTO> searchUser(
+            Authentication authentication,
+            @RequestParam String query,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
         return userSearchService.searchUsers(
-                authentication.name(),
+                authentication.getName(),
                 query,
                 page,
                 size
         );
-
     }
-
-
 }

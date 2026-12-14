@@ -1,6 +1,5 @@
 package com.example.messengerapplication.service;
 
-
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.DTO.UnreadCountResponse;
@@ -15,12 +14,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Optional;
-
 
 @Service
 public class MessageService {
@@ -29,12 +26,15 @@ public class MessageService {
     private final ConversationRepository conversationRepository;
     private final UserRepository userRepository;
 
-    public MessageService(MessageRepository messageRepository, ConversationRepository conversationRepository, UserRepository userRepository) {
+    public MessageService(
+            MessageRepository messageRepository,
+            ConversationRepository conversationRepository,
+            UserRepository userRepository
+    ) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
     }
-
 
     @Transactional
     public MessageResponse sendMessage(
@@ -42,212 +42,115 @@ public class MessageService {
             Long conversationId,
             SendMessageRequest sendMessageRequest
     ) {
-
-        User sender = userRepository
-                .findByUsernameIgnoreCase(authenticatedUsername);
-
-        // chcek if sender exist or not
-        if(sender == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender not found");
-        }
-
-        Optional<Conversation> conversation = conversationRepository
-                .findById(conversationId);
-        if(conversation.get() == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
-        }
-        // only sender can send message
-        Long senderId = sender.getId();
-        boolean isPaerticipant=conversation.get().getUserOne().getId().equals(senderId)||
-                conversation.get().getUserTwo().getId().equals(senderId);
-        if(!isPaerticipant){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender or Receiver not found");
-        }
-
-        String content=sendMessageRequest.getContent().trim();
-        Message message = new Message(content,sender,conversation.get());
-
-        Message savedMessage=messageRepository.save(message);
-
-        return toResponse(savedMessage);
-
+        return sendMessage(authenticatedUsername, conversationId, sendMessageRequest.getContent());
     }
 
-
+    @Transactional
     public MessageResponse sendMessage(
             String authenticatedUsername,
             Long conversationId,
             String content
-    ){
-        User sender = userRepository
-                .findByUsernameIgnoreCase(authenticatedUsername);
-        if(sender == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender not found");
+    ) {
+        User sender = findUserOrThrow(authenticatedUsername);
+        Conversation conversation = findConversationForParticipantOrThrow(conversationId, sender.getId());
+
+        String trimmedContent = content == null ? "" : content.trim();
+        if (trimmedContent.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message cannot be blank");
         }
 
-        Optional<Conversation> conversation = conversationRepository
-                .findById(conversationId);
-
-        if(conversation.get() == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
-        }
-
-        Long senderId = sender.getId();
-
-
-        boolean isParticipant =
-                conversation.get().getId().equals(senderId) || conversation.get().getUserTwo().getId().equals(senderId);
-
-        if(!isParticipant){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender or Receiver not found");
-        }
-
-        Message message = new Message();
-        message.setContent(content.trim());
-        message.setSender(sender);
-        message.setConversation(conversation.get());
-
+        Message message = new Message(trimmedContent, sender, conversation);
         Message savedMessage = messageRepository.save(message);
 
         return toResponse(savedMessage);
-
     }
 
+    @Transactional(readOnly = true)
     public Page<MessageResponse> getConversationMessages(
             String authenticatedUsername,
-
             Long conversationId,
-            int page,int size
-
+            int page,
+            int size
     ) {
-
         if (page < 0 || size < 1 || size > 50) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Page must be non-negative and size must be between 1 and 50"
             );
         }
-        User currentUser = userRepository
-                .findByUsernameIgnoreCase(authenticatedUsername);
-        if(currentUser == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender not found");
-        }
 
-        Conversation  conversation = conversationRepository
-                .findById(conversationId).get();
-        if(conversation == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
-        }
+        User currentUser = findUserOrThrow(authenticatedUsername);
+        findConversationForParticipantOrThrow(conversationId, currentUser.getId());
 
-        Long currentUserId = currentUser.getId();
-        boolean isParticipant=conversation.getUserOne().getId().equals(currentUserId)||
-                conversation.getUserTwo().getId().equals(currentUserId);
-        if(!isParticipant){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender or Receiver not found");
-        }
-
-        var pageable= PageRequest.of(page, size, Sort.by("createdAt"));
-
-        var messages = messageRepository
-                .findByConversation_IdOrderByCreatedAtAsc(
-                        conversationId,
-                        pageable
-                );
+        var pageable = PageRequest.of(page, size, Sort.by("createdAt"));
+        var messages = messageRepository.findByConversation_IdOrderByCreatedAtAsc(
+                conversationId,
+                pageable
+        );
 
         return messages.map(this::toResponse);
     }
-
-
 
     @Transactional(readOnly = true)
     public UnreadCountResponse getUnreadCount(
             String authenticatedUsername,
             Long conversationId
-    ){
+    ) {
+        User currentUser = findUserOrThrow(authenticatedUsername);
+        findConversationForParticipantOrThrow(conversationId, currentUser.getId());
 
-
-        User currentUser = userRepository
-                .findByUsernameIgnoreCase(authenticatedUsername);
-        if(currentUser == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Current User not found");
-        }
-        Optional<Conversation> conversation = conversationRepository
-                .findById(conversationId);
-        if(conversation.get() == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
-        }
-
-        Long currentUserId = currentUser.getId();
-
-        boolean isParticipant=conversation.get().getUserOne().getId().equals(currentUserId)||
-                conversation.get().getUserTwo().getId().equals(currentUserId);
-        if(!isParticipant){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Participant not found");
-        }
-
-        long unreadCount =
-                messageRepository.countByConversation_IdAndSender_IdNotAndStatusNot(
-                        conversationId,
-                        currentUserId,
-                        MessageStatus.READ
-                );
+        long unreadCount = messageRepository.countByConversation_IdAndSender_IdNotAndStatusNot(
+                conversationId,
+                currentUser.getId(),
+                MessageStatus.READ
+        );
 
         return new UnreadCountResponse(conversationId, unreadCount);
-
-
     }
-
-
-
 
     @Transactional
     public MessageResponse markMessageAsRead(
-            String authenticationUsername,
+            String authenticatedUsername,
             Long conversationId,
             Long messageId
-    ){
+    ) {
+        User currentUser = findUserOrThrow(authenticatedUsername);
+        findConversationForParticipantOrThrow(conversationId, currentUser.getId());
 
-        User currentUser = userRepository
-                .findByUsernameIgnoreCase(authenticationUsername);
-        if(currentUser == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Current User not found");
+        Message message = messageRepository.findByIdAndConversation_Id(messageId, conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+
+        if (message.getSender().getId().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sender cannot mark message as read");
         }
 
-        Optional<Conversation> conversation = Optional.of(conversationRepository
-                .findById(conversationId).get());
-
-        if(conversation == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Conversation not found");
+        if (message.getStatus() != MessageStatus.READ) {
+            message.setStatus(MessageStatus.READ);
         }
 
-        Long currentUserId = currentUser.getId();
-
-        boolean isParticipant=conversation.get().getUserOne().getId().equals(currentUserId)
-                || conversation.get().getUserTwo().getId().equals(currentUserId);
-
-
-        Optional<Message> message = Optional.of(messageRepository
-                .findByIdAndConversation_Id(messageId, conversationId)).get();
-        if(message.get() == null){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Message not found");
-        }
-
-        if(message.get().getSender().getId().equals(currentUserId)){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sender  can  not mark message as read");
-        }
-
-        if (message.get().getStatus() != MessageStatus.READ) {
-            message.get().setStatus(MessageStatus.READ);
-        }
-
-        Message savedMessage = messageRepository.save(message.get());
-
+        Message savedMessage = messageRepository.save(message);
         return toResponse(savedMessage);
-
     }
 
+    private User findUserOrThrow(String username) {
+        User user = userRepository.findByUsernameIgnoreCase(username);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found");
+        }
+        return user;
+    }
 
+    private Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
 
+        boolean isParticipant = conversation.getUserOne().getId().equals(userId)
+                || conversation.getUserTwo().getId().equals(userId);
+        if (!isParticipant) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not a participant in this conversation");
+        }
+        return conversation;
+    }
 
     private MessageResponse toResponse(Message message) {
         return new MessageResponse(
@@ -261,4 +164,33 @@ public class MessageService {
         );
     }
 
+    @Transactional
+    public void markAsDelivered(String authenticatedUsername, Long messageId) {
+        User currentUser = findUserOrThrow(authenticatedUsername);
+        //findConversationForParticipantOrThrow(conversationId, currentUser.getId());
+
+        if(currentUser==null){
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found");
+        }
+
+        Message message=messageRepository.findById(messageId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+
+        Conversation conversation = message.getConversation();
+        Long userId=currentUser.getId();
+
+        boolean isParticipant = conversation.getUserOne().getId().equals(userId) || conversation.getUserTwo().getId().equals(userId);
+
+        if(!isParticipant){
+            throw new AccessDeniedException("You are not a participant in this conversation");
+        }
+
+        if(message.getSender().getId().equals(userId)){
+            throw new  ResponseStatusException(HttpStatus.FORBIDDEN, "Sender cannot mark message as read");
+        }
+
+        if(message.getStatus() == MessageStatus.SENT){
+            message.setStatus(MessageStatus.DELIVERED);
+            messageRepository.save(message);
+        }
+    }
 }

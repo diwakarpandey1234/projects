@@ -14,6 +14,6 @@ import lombok.Setter;
 public class SendMessageRequest {
 
     @NotBlank(message = "Message cannot be blank")
-    @Size(max=1000,message = "Message cannot exceed the 10000 length")
+    @Size(max=1000,message = "Message cannot exceed the 1000 length")
     String content;
 }

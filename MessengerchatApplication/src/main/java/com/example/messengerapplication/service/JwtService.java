@@ -23,6 +23,10 @@ public class JwtService {
         this.expirationTime = expirationTime;
     }
 
+    public long getExpirationSeconds() {
+        return expirationTime / 1000;
+    }
+
     public String generateToken(String email) {
            Date now = new Date();
            Date expiryDate = new Date(now.getTime() + expirationTime);

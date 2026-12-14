@@ -17,8 +17,4 @@ public class ConversationResponse {
     private Long participantUserId;
     private String participantUsername;
     private LocalDateTime createdDate;
-
-
-    public ConversationResponse(ConversationResponse response, boolean b) {
-    }
 }

@@ -7,11 +7,13 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.handler.annotation.DestinationVariable;
+import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("api/v1/conversation/{conversationId}/messages")
+@RequestMapping("/api/v1/conversations/{conversationId}/messages")
 public class MessageController {
 
     private final MessageService messageService;
@@ -37,6 +39,8 @@ public class MessageController {
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
+
+
 
 
     @GetMapping
@@ -73,6 +77,13 @@ public class MessageController {
         );
 
         return ResponseEntity.ok(response);
+    }
+
+
+    @PatchMapping("/{messageId}/delivered")
+    public void markAsDelivered(Authentication authentication, @DestinationVariable Long messageId) {
+        messageService.markAsDelivered(authentication.getName(),
+                messageId);
     }
 
 }

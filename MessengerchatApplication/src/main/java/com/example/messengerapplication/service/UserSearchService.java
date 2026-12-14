@@ -27,18 +27,21 @@ public class UserSearchService {
                                               int pageNumber,
                                               int pageSize){
 
-        if(query == null || query.length()<2){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Search query must contain at least 2 characters");
+        if (query == null || query.trim().length() < 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search query must contain at least 2 characters");
         }
 
-        if(pageNumber==0 || pageSize<1 || pageSize>50){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Page size must be between 1 and 50");
+        if (pageNumber < 0 || pageSize < 1 || pageSize > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be >= 1 and size must be between 1 and 50");
         }
 
         User currentUser = userRepository
                 .findByUsernameIgnoreCase(authenticatedUsername);
+        if (currentUser == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found");
+        }
 
-        Pageable pageable = PageRequest.of(pageNumber-1, pageSize);
+        Pageable pageable = PageRequest.of(pageNumber, pageSize);
 
         Page<User> users = userRepository
                 .findByUsernameContainingIgnoreCaseAndIdNot(
