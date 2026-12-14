@@ -14,7 +14,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -165,30 +164,18 @@ public class MessageService {
     }
 
     @Transactional
-    public void markAsDelivered(String authenticatedUsername, Long messageId) {
+    public void markAsDelivered(String authenticatedUsername, Long conversationId, Long messageId) {
         User currentUser = findUserOrThrow(authenticatedUsername);
-        //findConversationForParticipantOrThrow(conversationId, currentUser.getId());
+        findConversationForParticipantOrThrow(conversationId, currentUser.getId());
 
-        if(currentUser==null){
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found");
+        Message message = messageRepository.findByIdAndConversation_Id(messageId, conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
+
+        if (message.getSender().getId().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sender cannot mark message as delivered");
         }
 
-        Message message=messageRepository.findById(messageId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Message not found"));
-
-        Conversation conversation = message.getConversation();
-        Long userId=currentUser.getId();
-
-        boolean isParticipant = conversation.getUserOne().getId().equals(userId) || conversation.getUserTwo().getId().equals(userId);
-
-        if(!isParticipant){
-            throw new AccessDeniedException("You are not a participant in this conversation");
-        }
-
-        if(message.getSender().getId().equals(userId)){
-            throw new  ResponseStatusException(HttpStatus.FORBIDDEN, "Sender cannot mark message as read");
-        }
-
-        if(message.getStatus() == MessageStatus.SENT){
+        if (message.getStatus() == MessageStatus.SENT) {
             message.setStatus(MessageStatus.DELIVERED);
             messageRepository.save(message);
         }

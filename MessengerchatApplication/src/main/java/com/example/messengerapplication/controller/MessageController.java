@@ -7,8 +7,6 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.handler.annotation.DestinationVariable;
-import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -81,9 +79,15 @@ public class MessageController {
 
 
     @PatchMapping("/{messageId}/delivered")
-    public void markAsDelivered(Authentication authentication, @DestinationVariable Long messageId) {
-        messageService.markAsDelivered(authentication.getName(),
-                messageId);
+    public void markAsDelivered(
+            Authentication authentication,
+            @PathVariable Long conversationId,
+            @PathVariable Long messageId) {
+        messageService.markAsDelivered(
+                authentication.getName(),
+                conversationId,
+                messageId
+        );
     }
 
 }

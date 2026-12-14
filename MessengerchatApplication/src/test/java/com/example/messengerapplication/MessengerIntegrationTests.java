@@ -182,19 +182,33 @@ class MessengerIntegrationTests {
                         .header("Authorization", "Bearer " + aliceToken))
                 .andExpect(status().isBadRequest());
 
+        // REST POST message carries message id, content, and SENT status
+        MvcResult postMsgRes = mockMvc.perform(post("/api/v1/conversations/" + conversationId + "/messages")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Hi Bob via REST!\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.conversationId").value(conversationId))
+                .andExpect(jsonPath("$.content").value("Hi Bob via REST!"))
+                .andExpect(jsonPath("$.status").value("SENT"))
+                .andReturn();
+        long restMsgId = objectMapper.readTree(postMsgRes.getResponse().getContentAsString()).get("id").asLong();
+
         // WebSocket String-overload sendMessage works for userOne as well as userTwo
         MessageResponse wsSaved = messageService.sendMessage("aliceUpdated", conversationId, "Hello Bob!");
         assertNotNull(wsSaved.getId());
         assertNotNull(wsSaved.getCreatedAt());
 
         // Two sequential message fetches preserve the stored createdAt timestamp
-        MvcResult msgRes1 = mockMvc.perform(get("/api/v1/conversation/" + conversationId + "/messages")
+        MvcResult msgRes1 = mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/messages")
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].content").value("Hello Bob!"))
+                .andExpect(jsonPath("$.content[0].content").value("Hi Bob via REST!"))
+                .andExpect(jsonPath("$.content[1].content").value("Hello Bob!"))
                 .andReturn();
         Thread.sleep(25);
-        MvcResult msgRes2 = mockMvc.perform(get("/api/v1/conversation/" + conversationId + "/messages")
+        MvcResult msgRes2 = mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/messages")
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -205,25 +219,55 @@ class MessengerIntegrationTests {
                 .get("content").get(0).get("createdAt").asText();
         assertEquals(createdAt1, createdAt2);
 
-        // Unread count endpoint moved to ConversationController works and returns conversationId
+        // Unread count endpoint returns 2 unread messages for Bob
         mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/unread-count")
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conversationId").value(conversationId))
-                .andExpect(jsonPath("$.unreadCount").value(1));
+                .andExpect(jsonPath("$.unreadCount").value(2));
+
+        // Sender cannot mark own message as delivered (403)
+        mockMvc.perform(patch("/api/v1/conversations/" + conversationId + "/messages/" + restMsgId + "/delivered")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isForbidden());
+
+        // Recipient marks message as delivered -> status becomes DELIVERED, still counts as unread until READ
+        mockMvc.perform(patch("/api/v1/conversations/" + conversationId + "/messages/" + restMsgId + "/delivered")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/messages")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].status").value("DELIVERED"));
+
+        mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/unread-count")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(2));
 
         // Non-participant cannot mark message as read (403)
-        mockMvc.perform(patch("/api/v1/conversation/" + conversationId + "/messages/" + wsSaved.getId() + "/read")
+        mockMvc.perform(patch("/api/v1/conversations/" + conversationId + "/messages/" + wsSaved.getId() + "/read")
                         .header("Authorization", "Bearer " + charlieToken))
                 .andExpect(status().isForbidden());
 
         // Missing conversation returns 404 (not 500)
-        mockMvc.perform(get("/api/v1/conversation/999999/messages")
+        mockMvc.perform(get("/api/v1/conversations/999999/messages")
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isNotFound());
 
-        // Recipient marks message as read -> unread count drops to 0
-        mockMvc.perform(patch("/api/v1/conversation/" + conversationId + "/messages/" + wsSaved.getId() + "/read")
+        // Recipient marks both messages as read -> unread count drops to 1 then 0
+        mockMvc.perform(patch("/api/v1/conversations/" + conversationId + "/messages/" + wsSaved.getId() + "/read")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READ"));
+
+        mockMvc.perform(get("/api/v1/conversations/" + conversationId + "/unread-count")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        mockMvc.perform(patch("/api/v1/conversations/" + conversationId + "/messages/" + restMsgId + "/read")
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("READ"));

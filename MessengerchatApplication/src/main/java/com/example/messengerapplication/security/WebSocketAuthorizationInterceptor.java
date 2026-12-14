@@ -46,6 +46,9 @@ public class WebSocketAuthorizationInterceptor implements ChannelInterceptor {
         StompCommand command = accessor.getCommand();
 
          if(StompCommand.SEND.equals(command)){
+             if (accessor.getUser() == null) {
+                 throw new AccessDeniedException("Authentication is required");
+             }
              String destination = accessor.getDestination();
              if (destination == null || !destination.startsWith("/app/")) {
                  throw new AccessDeniedException(
