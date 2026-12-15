@@ -23,19 +23,15 @@ import java.time.Duration;
 public class AuthController {
 
     private final AuthService authService;
-    private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final AuthenticationManager authenticationManager;
-    private final UserRepository userRepository;
 
 
-    public AuthController(AuthService authService, JwtService jwtService, RefreshTokenService refreshTokenService, AuthenticationManager authenticationManager, UserRepository userRepository, RefreshTokenRepository refreshTokenRepository) {
+    public AuthController(AuthService authService,  RefreshTokenService refreshTokenService, AuthenticationManager authenticationManager) {
         this.authService = authService;
-        this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
 
         this.authenticationManager = authenticationManager;
-        this.userRepository = userRepository;
 
     }
 
@@ -103,25 +99,20 @@ public class AuthController {
                 )
         );
 
-        User user = userRepository.findByUsernameIgnoreCase(
-                request.getUsername()
-        );
-        String accessToken =
-                jwtService.generateToken(user.getUsername());
-
-        String refreshToken =
-                refreshTokenService.generateRefreshToken(user);
-
-        ResponseCookie cookie = createRefreshCookie(refreshToken);
+        LoginResponseDTO loginResponseDTO = authService.login(request);
 
 
 
-        RegisterResponse registerResponse=new RegisterResponse(user.getUsername(),
-                user.getEmail(),
-                new TokenResponse(accessToken, refreshToken));
+        ResponseCookie cookie = createRefreshCookie(loginResponseDTO.
+                getTokenResponse().
+                refreshToken());
+
+
+
+
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(new LoginResponseDTO(registerResponse));
+                .body(loginResponseDTO);
     }
 
 

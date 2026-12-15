@@ -19,10 +19,10 @@ spring:
     console:
       enabled: false
 
-app:
-  jwt:
-    secret: "bXlTdXBlclNlY3JldEtleUZvckp3dFRva2VuR2VuZXJhdGlvbjEyMzQ1Njc4OTA="
-    expiration-ms: 7200000
+#app:
+#  jwt:
+#    secret: "bXlTdXBlclNlY3JldEtleUZvckp3dFRva2VuR2VuZXJhdGlvbjEyMzQ1Njc4OTA="
+#    expiration-ms: 7200000
 
 server:
   port: 8081

@@ -70,7 +70,7 @@ public class AuthService {
         TokenResponse tokenResponse = new TokenResponse(accessToken, refreshToken);
 
          return  new RegisterResponse(
-
+                savedUser.getId(),
                 savedUser.getUsername(),
                 savedUser.getEmail(),
                 tokenResponse
@@ -102,10 +102,14 @@ public class AuthService {
         }
 
         String token = jwtService.generateToken(user.getUsername());
+        String refreshToken=refreshTokenService.generateRefreshToken(user);
+        TokenResponse tokenResponse = new TokenResponse(token, refreshToken);
 
         return new LoginResponseDTO(
-                token,
-                user.getUsername()
+                   user.getUsername(),
+                   user.getEmail(),
+                   tokenResponse
+
         );
 
     }

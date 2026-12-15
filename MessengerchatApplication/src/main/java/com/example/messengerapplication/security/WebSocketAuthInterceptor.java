@@ -46,7 +46,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
             String token = authorizationHeader.substring(7);
             try{
-                String username = jwtService.extractUsername(token);
+                String username = jwtService.extractUsername(token).getSubject();
 
                 if (username == null) {
                     throw new AccessDeniedException("Invalid JWT");

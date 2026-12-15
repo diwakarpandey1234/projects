@@ -1,17 +1,14 @@
 package com.example.messengerapplication.service;
 
-import com.example.messengerapplication.DTO.RegisterRequest;
-import com.example.messengerapplication.DTO.RegisterResponse;
+
 import com.example.messengerapplication.DTO.TokenResponse;
 import com.example.messengerapplication.model.RefreshToken;
 import com.example.messengerapplication.model.User;
 import com.example.messengerapplication.repository.RefreshTokenRepository;
-import com.example.messengerapplication.util.JwtUtil;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -90,10 +87,10 @@ public class RefreshTokenService {
         String newAccessToken =
                 jwtService.generateToken(username);
 
-        String newRefreshToken =
-                generateRefreshToken(token.getUser());
 
-        return  new TokenResponse(newAccessToken, newRefreshToken);
+
+
+        return  new TokenResponse(newAccessToken, rawToken);
     }
 
     @Transactional

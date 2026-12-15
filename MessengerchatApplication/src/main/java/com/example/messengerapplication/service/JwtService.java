@@ -15,7 +15,7 @@ import java.util.Date;
 public class JwtService {
 
     private static final long EXPIRATION_TIME =
-            60*60*24*1000*7; // 1 week
+            60*60*24*1000*7L; // 1 week
 
     private final String SECRET_KEY =
             "THIS_IS_MY_SUPER_SECRET_KEY_1234567890!@#$%^&*()";
@@ -24,12 +24,6 @@ public class JwtService {
             SECRET_KEY.getBytes(StandardCharsets.UTF_8)
     );
 
-
-    @Transactional
-    public String refreshToken(String username){
-
-        return "a";
-    }
 
     @Transactional
     public String generateToken(String username) {

@@ -11,7 +11,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class LoginResponseDTO {
 
-    private RegisterResponse registerResponse;
+    private String username;
+    private String email;
+    private TokenResponse tokenResponse;
 
 
 
