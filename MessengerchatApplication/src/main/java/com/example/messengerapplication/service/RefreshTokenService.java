@@ -1,9 +1,12 @@
 package com.example.messengerapplication.service;
 
+import com.example.messengerapplication.DTO.RegisterRequest;
+import com.example.messengerapplication.DTO.RegisterResponse;
+import com.example.messengerapplication.DTO.TokenResponse;
 import com.example.messengerapplication.model.RefreshToken;
 import com.example.messengerapplication.model.User;
 import com.example.messengerapplication.repository.RefreshTokenRepository;
-import jakarta.transaction.TransactionScoped;
+import com.example.messengerapplication.util.JwtUtil;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,10 +26,12 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final JwtService jwtService;
 
 
-    public RefreshTokenService(RefreshTokenRepository refreshTokenRepository) {
+    public RefreshTokenService(RefreshTokenRepository refreshTokenRepository, JwtService jwtService) {
         this.refreshTokenRepository = refreshTokenRepository;
+        this.jwtService = jwtService;
     }
 
     @Transactional
@@ -69,7 +74,7 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public User consume(String rawToken) {
+    public TokenResponse consume(String rawToken) {
 
         RefreshToken token = refreshTokenRepository
                 .findByTokenHash(hash(rawToken))
@@ -81,8 +86,14 @@ public class RefreshTokenService {
         }
 
         token.setRevoked(true);
+        String username=token.getUser().getUsername();
+        String newAccessToken =
+                jwtService.generateToken(username);
 
-        return token.getUser();
+        String newRefreshToken =
+                generateRefreshToken(token.getUser());
+
+        return  new TokenResponse(newAccessToken, newRefreshToken);
     }
 
     @Transactional
@@ -91,6 +102,7 @@ public class RefreshTokenService {
                 .ifPresent(token -> {
                     token.setRevoked(true);
                 });
+
     }
 
     private ResponseStatusException unauthorized() {

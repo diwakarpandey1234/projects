@@ -1,18 +1,22 @@
 package com.example.messengerapplication.controller;
 
-import com.example.messengerapplication.DTO.LoginRequestDTO;
-import com.example.messengerapplication.DTO.LoginResponseDTO;
-import com.example.messengerapplication.DTO.RegisterRequest;
-import com.example.messengerapplication.DTO.RegisterResponse;
+import com.example.messengerapplication.DTO.*;
+import com.example.messengerapplication.model.User;
+import com.example.messengerapplication.repository.RefreshTokenRepository;
+import com.example.messengerapplication.repository.UserRepository;
 import com.example.messengerapplication.service.AuthService;
 import com.example.messengerapplication.service.JwtService;
+import com.example.messengerapplication.service.RefreshTokenService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Duration;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -20,10 +24,19 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final AuthenticationManager authenticationManager;
+    private final UserRepository userRepository;
 
-    public AuthController(AuthService authService, JwtService jwtService) {
+
+    public AuthController(AuthService authService, JwtService jwtService, RefreshTokenService refreshTokenService, AuthenticationManager authenticationManager, UserRepository userRepository, RefreshTokenRepository refreshTokenRepository) {
         this.authService = authService;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+
+        this.authenticationManager = authenticationManager;
+        this.userRepository = userRepository;
+
     }
 
     @PostMapping("/register")
@@ -32,18 +45,111 @@ public class AuthController {
 
         RegisterResponse response = authService.register(request);
 
-        String generateToken=jwtService.generateToken(response.getUsername());
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
+        String refreshToken = response.getTokenResponse().refreshToken();
+
+        ResponseCookie cookie =
+                createRefreshCookie(refreshToken);
+
+        return ResponseEntity.status(201)
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .body(response);
+    }
+
+
+
+
+    @PostMapping("/refresh")
+    public ResponseEntity<TokenResponse> refresh(
+            @CookieValue(
+                    name = "refreshToken",
+                    required = false
+            ) String oldRefreshToken) {
+
+        if (oldRefreshToken == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        TokenResponse user = refreshTokenService.consume(oldRefreshToken);
+
+        String newRefreshToken = user.refreshToken();
+
+        ResponseCookie cookie = createRefreshCookie(newRefreshToken);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(user);
+    }
+
+
+
+    private ResponseCookie createRefreshCookie(String token) {
+        return ResponseCookie.from("refreshToken", token)
+                .httpOnly(true)
+                .secure(false) // true in HTTPS production
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(Duration.ofDays(7))
+                .build();
     }
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDTO> login(
             @Valid @RequestBody LoginRequestDTO request) {
 
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .body(authService.login(request));
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.getUsername(),
+                        request.getPassword()
+                )
+        );
+
+        User user = userRepository.findByUsernameIgnoreCase(
+                request.getUsername()
+        );
+        String accessToken =
+                jwtService.generateToken(user.getUsername());
+
+        String refreshToken =
+                refreshTokenService.generateRefreshToken(user);
+
+        ResponseCookie cookie = createRefreshCookie(refreshToken);
+
+
+
+        RegisterResponse registerResponse=new RegisterResponse(user.getUsername(),
+                user.getEmail(),
+                new TokenResponse(accessToken, refreshToken));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(new LoginResponseDTO(registerResponse));
+    }
+
+
+
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(
+                    name = "refreshToken",
+                    required = false
+            ) String refreshToken) {
+
+        if (refreshToken != null) {
+            refreshTokenService.revoke(refreshToken);
+        }
+
+
+        ResponseCookie cookie = ResponseCookie
+                .from("refreshToken", "")
+                .httpOnly(true)
+                .secure(false)
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(Duration.ZERO)
+                .build();
+
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .build();
     }
 }

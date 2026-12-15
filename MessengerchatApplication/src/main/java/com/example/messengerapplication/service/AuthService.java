@@ -1,9 +1,6 @@
 package com.example.messengerapplication.service;
 
-import com.example.messengerapplication.DTO.LoginRequestDTO;
-import com.example.messengerapplication.DTO.LoginResponseDTO;
-import com.example.messengerapplication.DTO.RegisterRequest;
-import com.example.messengerapplication.DTO.RegisterResponse;
+import com.example.messengerapplication.DTO.*;
 import com.example.messengerapplication.model.User;
 import com.example.messengerapplication.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -21,12 +18,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService, RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional
@@ -66,12 +65,19 @@ public class AuthService {
 
         User savedUser = userRepository.saveAndFlush(userEntity);
 
-        return new RegisterResponse(
-                savedUser.getId(),
+        String accessToken=jwtService.generateToken(userEntity.getUsername());
+        String refreshToken=refreshTokenService.generateRefreshToken(savedUser);
+        TokenResponse tokenResponse = new TokenResponse(accessToken, refreshToken);
+
+         return  new RegisterResponse(
+
                 savedUser.getUsername(),
                 savedUser.getEmail(),
-                savedUser.getCreatedAt()
+                tokenResponse
+
         );
+
+
     }
 
     @Transactional(readOnly = true)

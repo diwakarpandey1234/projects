@@ -11,10 +11,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class LoginResponseDTO {
 
-    private String token;
-   // private String token_type;
+    private RegisterResponse registerResponse;
 
-    private String username;
+
 
 
 }
