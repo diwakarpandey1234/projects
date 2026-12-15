@@ -17,7 +17,7 @@ public class JwtService {
     private static final long EXPIRATION_TIME =
             60*60*24*1000*7; // 1 week
 
-    private static final String SECRET_KEY =
+    private final String SECRET_KEY =
             "THIS_IS_MY_SUPER_SECRET_KEY_1234567890!@#$%^&*()";
 
     private final SecretKey key = Keys.hmacShaKeyFor(
@@ -25,7 +25,9 @@ public class JwtService {
     );
 
 
+    @Transactional
     public String refreshToken(String username){
+
         return "a";
     }
 
@@ -76,7 +78,7 @@ public class JwtService {
 
     private Claims extractClaims(String token) {
         return Jwts.parser().
-                verifyWith(SECRET_KEY).
+                verifyWith(key).
                 build().
                 parseSignedClaims(token).
                 getPayload();

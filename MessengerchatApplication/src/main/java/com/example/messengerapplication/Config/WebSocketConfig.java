@@ -29,10 +29,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 webSocketAuthorizationInterceptor
         );
     }
-//    @Override
-//    public void configureClientInboundChannel(ChannelRegistration registration) {
-//        registration.interceptors(jwtChannelInterceptor);
-//    }
 
 
     @Override
