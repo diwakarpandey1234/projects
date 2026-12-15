@@ -2,19 +2,22 @@ spring:
   application:
     name: messenger-application
   datasource:
-    url: jdbc:h2:mem:messengerdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-    username: sa
-    password:
-    driver-class-name: org.h2.Driver
+    url: jdbc:mysql://localhost:3306/ChatApplication
+    username: root
+    password: password
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
   jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: update
     show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
 
   h2:
     console:
-      enabled: true
+      enabled: false
 
 app:
   jwt:

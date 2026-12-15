@@ -99,7 +99,6 @@ public class AuthService {
 
         return new LoginResponseDTO(
                 token,
-                jwtService.getExpirationSeconds(),
                 user.getUsername()
         );
 
