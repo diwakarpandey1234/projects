@@ -50,6 +50,8 @@ public class MessageService {
             Long conversationId,
             String content
     ) {
+
+        System.out.println("At MessageResponseService");
         User sender = findUserOrThrow(authenticatedUsername);
         Conversation conversation = findConversationForParticipantOrThrow(conversationId, sender.getId());
 

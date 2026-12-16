@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 
 @Service
@@ -64,9 +65,14 @@ public class JwtService {
         }
     }
 
+    public Date getExpirationTime(String token) {
+        Claims claims = extractClaims(token);
+        return claims.getExpiration();
+    }
+
     public boolean  validateToken(String username, UserDetails userDetails, String token) {
 
-        return username.equals(userDetails.getUsername())&& !isTokenValid(token);
+        return username.equals(userDetails.getUsername())&& isTokenValid(token);
     }
 
 

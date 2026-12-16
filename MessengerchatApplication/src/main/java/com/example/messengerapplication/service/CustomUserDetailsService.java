@@ -18,9 +18,10 @@ public class CustomUserDetailsService implements UserDetailsService {
 
 
     @Override
-    public User loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
+    public User loadUserByUsername(String username) throws UsernameNotFoundException {
         User user=userRepository.findByUsernameIgnoreCase(username);
         if(user==null){
+            System.out.println(user);
             throw new UsernameNotFoundException("Enter valid username");
 
         }

@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Date;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -32,17 +33,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
 
-        String token = "";
-        String username="";
-        if(header != null && header.startsWith("Bearer ")){
+        String token = null;
+        String username=null;
+        if(header==null){
+            filterChain.doFilter(request,response);
+            return;
+        }
+
+        if(header.startsWith("Bearer ")){
             token = header.substring(7);
-            username=jwtService.extractUsername(token).toString();
+            username= jwtService.extractUsername(token).getSubject();
         }
 
         if(username != null && SecurityContextHolder.getContext().getAuthentication() == null){
             UserDetails userDetails=customUserDetailsService.loadUserByUsername(username);
 
             if(jwtService.validateToken(username,userDetails,token)){
+                if(jwtService.getExpirationTime(token).before(new Date())) {
+                    SecurityContextHolder.clearContext();
+                }
+
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
                 authentication.

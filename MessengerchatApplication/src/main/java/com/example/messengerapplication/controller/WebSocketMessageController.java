@@ -37,6 +37,13 @@ public class WebSocketMessageController {
             Principal principal
             ) {
 
+
+        System.out.println("========== WEBSOCKET SEND ==========");
+        System.out.println("Conversation ID: " + conversationId);
+        System.out.println("Sender: " +
+                (principal != null ? principal.getName() : "NULL"));
+        System.out.println("Content: " + request.getContent());
+
         if(principal == null){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Principal is null");
         }

@@ -3,9 +3,11 @@ package com.example.messengerapplication.DTO;
 import com.example.messengerapplication.model.MessageStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+@Setter
 @Getter
 @AllArgsConstructor
 public class MessageResponse {

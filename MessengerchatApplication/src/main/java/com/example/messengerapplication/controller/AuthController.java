@@ -67,12 +67,12 @@ public class AuthController {
 
         TokenResponse user = refreshTokenService.consume(oldRefreshToken);
 
-        String newRefreshToken = user.refreshToken();
+       // String newRefreshToken = user.refreshToken();
 
-        ResponseCookie cookie = createRefreshCookie(newRefreshToken);
+        //ResponseCookie cookie = createRefreshCookie(newRefreshToken);
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+
                 .body(user);
     }
 
@@ -81,9 +81,9 @@ public class AuthController {
     private ResponseCookie createRefreshCookie(String token) {
         return ResponseCookie.from("refreshToken", token)
                 .httpOnly(true)
-                .secure(false) // true in HTTPS production
+                .secure(false)
                 .sameSite("Lax")
-                .path("/api/auth")
+                .path("/api/v1/auth")
                 .maxAge(Duration.ofDays(7))
                 .build();
     }
@@ -135,7 +135,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(false)
                 .sameSite("Lax")
-                .path("/api/auth")
+                .path("/api/v1/auth")
                 .maxAge(Duration.ZERO)
                 .build();
 
