@@ -26,3 +26,44 @@ spring:
 
 server:
   port: 8081
+  error:
+    include-message: always
+    include-binding-errors: always
+
+
+
+
+
+
+#spring:
+#  application:
+#    name: messenger-application
+#  datasource:
+#    url: jdbc:mysql://localhost:3306/ChatApplication
+#    username: root
+#    password: password
+#    driver-class-name: com.mysql.cj.jdbc.Driver
+#
+#  jpa:
+#    hibernate:
+#      ddl-auto: update
+#    show-sql: true
+#    properties:
+#      hibernate:
+#        format_sql: true
+#
+#  h2:
+#    console:
+#      enabled: false
+#
+#  logging.level:
+#    org.springframework.messaging: DEBUG
+#    org.springframework.web.socket: DEBUG
+#
+##app:
+##  jwt:
+##    secret: "bXlTdXBlclNlY3JldEtleUZvckp3dFRva2VuR2VuZXJhdGlvbjEyMzQ1Njc4OTA="
+##    expiration-ms: 7200000
+#
+#server:
+#  port: 8081
