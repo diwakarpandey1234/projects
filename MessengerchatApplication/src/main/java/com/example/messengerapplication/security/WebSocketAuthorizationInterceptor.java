@@ -41,80 +41,78 @@ public class WebSocketAuthorizationInterceptor implements ChannelInterceptor {
 
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
-        if(accessor==null){
-            return message;
+        if(accessor!=null) {
+
+            StompCommand command = accessor.getCommand();
+
+            if (StompCommand.SEND.equals(command)) {
+                if (accessor.getUser() == null) {
+                    throw new AccessDeniedException("Authentication is required");
+                }
+                String destination = accessor.getDestination();
+                if (destination == null || !destination.startsWith("/app/")) {
+                    throw new AccessDeniedException(
+                            "Publishing to this destination is not allowed"
+                    );
+                }
+
+
+            }
+
+            if (StompCommand.SUBSCRIBE.equals(command)) {
+                Principal principal = accessor.getUser();
+
+                if (principal == null) {
+                    throw new AccessDeniedException(
+                            "Authentication is required"
+                    );
+                }
+
+                String destination = accessor.getDestination();
+                if (destination == null) {
+                    throw new AccessDeniedException(
+                            "Subscription destination is required"
+                    );
+                }
+
+                // personal queue: "a new conversation was opened with you"
+                if (USER_CONVERSATIONS_QUEUE.equals(destination)) {
+                    return message;
+                }
+
+                Matcher matcher =
+                        CONVERSATION_PATTERN.matcher(destination);
+
+                if (!matcher.matches()) {
+                    throw new AccessDeniedException(
+                            "Subscription destination is not allowed"
+                    );
+                }
+                Long conversationId = Long.parseLong(matcher.group(1));
+                User currentUser = userRepository
+                        .findByUsernameIgnoreCase(principal.getName());
+                if (currentUser == null) {
+                    throw new UsernameNotFoundException("Current User Not Found with this name  WEBSOCKETAUTHORIZATIONINTERCEPTOR");
+                }
+
+                Optional<Conversation> conversation = conversationRepository
+                        .findById(conversationId);
+
+                if (conversation.isEmpty()) {
+                    throw new AccessDeniedException("Conversation not found");
+                }
+
+                Long currentUserId = currentUser.getId();
+                boolean isParticipant = conversation.get().getUserOne().getId().equals(currentUserId) ||
+                        conversation.get().getUserTwo().getId().equals(currentUserId);
+
+                if (!isParticipant) {
+                    throw new AccessDeniedException(
+                            "You are not a participant in this conversation"
+                    );
+                }
+            }
         }
-
-        StompCommand command = accessor.getCommand();
-
-        if(StompCommand.SEND.equals(command)){
-            if (accessor.getUser() == null) {
-                throw new AccessDeniedException("Authentication is required");
-            }
-            String destination = accessor.getDestination();
-            if (destination == null || !destination.startsWith("/app/")) {
-                throw new AccessDeniedException(
-                        "Publishing to this destination is not allowed"
-                );
-            }
-
-
-        }
-
-        if(StompCommand.SUBSCRIBE.equals(command)) {
-            Principal principal = accessor.getUser();
-
-            if (principal == null) {
-                throw new AccessDeniedException(
-                        "Authentication is required"
-                );
-            }
-
-            String destination = accessor.getDestination();
-            if (destination == null) {
-                throw new AccessDeniedException(
-                        "Subscription destination is required"
-                );
-            }
-
-            // personal queue: "a new conversation was opened with you"
-            if (USER_CONVERSATIONS_QUEUE.equals(destination)) {
-                return message;
-            }
-
-            Matcher matcher =
-                    CONVERSATION_PATTERN.matcher(destination);
-
-            if (!matcher.matches()) {
-                throw new AccessDeniedException(
-                        "Subscription destination is not allowed"
-                );
-            }
-            Long conversationId = Long.parseLong(matcher.group(1));
-            User currentUser = userRepository
-                    .findByUsernameIgnoreCase(principal.getName());
-            if (currentUser == null) {
-                throw new UsernameNotFoundException("Current User Not Found with this name  WEBSOCKETAUTHORIZATIONINTERCEPTOR");
-            }
-
-            Optional<Conversation> conversation = conversationRepository
-                    .findById(conversationId);
-
-            if (conversation.isEmpty()) {
-                throw new AccessDeniedException("Conversation not found");
-            }
-
-            Long currentUserId = currentUser.getId();
-            boolean isParticipant = conversation.get().getUserOne().getId().equals(currentUserId) ||
-                    conversation.get().getUserTwo().getId().equals(currentUserId);
-
-            if (!isParticipant) {
-                throw new AccessDeniedException(
-                        "You are not a participant in this conversation"
-                );
-            }
-        }
-
 
         return message;
 
