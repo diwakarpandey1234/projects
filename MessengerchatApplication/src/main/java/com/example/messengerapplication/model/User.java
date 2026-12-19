@@ -45,6 +45,10 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private LocalDateTime createdAt=LocalDateTime.now();
 
+    @Column(nullable = false)
+    private boolean online = false;
+
+    private LocalDateTime lastSeen;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
