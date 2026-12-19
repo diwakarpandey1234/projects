@@ -1,6 +1,7 @@
 package com.example.messengerapplication.DTO;
 
 import com.example.messengerapplication.model.MessageStatus;
+import com.example.messengerapplication.model.MessageType;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;

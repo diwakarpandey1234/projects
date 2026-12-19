@@ -26,7 +26,7 @@ public class Message {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 1000)
+    @Column(nullable=false, length = 1000)
     private String content;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -59,4 +59,15 @@ public class Message {
         this.createdAt = LocalDateTime.now();
         this.status = MessageStatus.SENT;
     }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private MessageType messageType = MessageType.TEXT;
+
+    @OneToOne(
+            mappedBy = "message",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private MessageAttachment attachment;
 }
