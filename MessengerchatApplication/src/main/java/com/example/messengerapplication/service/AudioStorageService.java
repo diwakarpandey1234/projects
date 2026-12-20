@@ -1,8 +1,12 @@
 package com.example.messengerapplication.service;
 
+import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.PathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -172,6 +176,36 @@ public class AudioStorageService {
                 );
             }
         }
+
+
+    public Resource loadFileAsResource(String storageKey) {
+
+        if (storageKey == null ||
+                !storageKey.matches(
+                        "[a-fA-F0-9-]+\\.(webm|ogg|m4a|mp3|wav|aac)"
+                )) {
+            throw new IllegalArgumentException("Invalid storage key");
+        }
+
+        Path filePath = storageLocation
+                .resolve(storageKey)
+                .normalize();
+
+        if(!filePath.startsWith(storageLocation)) {
+            throw new IllegalArgumentException("Invalid storage path");
+        }
+
+        if (!Files.isRegularFile(filePath) ||
+                !Files.isReadable(filePath)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Audio file not found"
+            );
+        }
+        return new PathResource(filePath);
+
+    }
 
 
 }

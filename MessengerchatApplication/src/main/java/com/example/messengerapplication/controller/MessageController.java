@@ -6,10 +6,14 @@ import com.example.messengerapplication.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+
 
 @RestController
 @RequestMapping("/api/v1/conversations/{conversationId}/messages")
@@ -110,7 +114,31 @@ public class MessageController {
         return ResponseEntity.ok(response);
     }
 
-    
+
+    @PostMapping(
+            value = "/voice",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<MessageResponse> sendVoiceMessage(
+            Authentication authentication,
+            @PathVariable Long conversationId,
+            @RequestParam("audio") MultipartFile audio,
+            @RequestParam("durationMillis") Long durationMillis
+    ){
+
+        MessageResponse response = messageService.sendVoiceMessage(
+                authentication.getName(),
+                conversationId,
+                audio,
+                durationMillis
+        );
+
+        broadcast(conversationId, response);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
 }
 
 

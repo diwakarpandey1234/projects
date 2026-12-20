@@ -4,14 +4,13 @@ import com.example.messengerapplication.DTO.AttachmentResponse;
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.DTO.UnreadCountResponse;
-import com.example.messengerapplication.model.Conversation;
-import com.example.messengerapplication.model.Message;
-import com.example.messengerapplication.model.MessageStatus;
-import com.example.messengerapplication.model.User;
+import com.example.messengerapplication.model.*;
 import com.example.messengerapplication.repository.ConversationRepository;
 import com.example.messengerapplication.repository.MessageAttachmentRepository;
 import com.example.messengerapplication.repository.MessageRepository;
 import com.example.messengerapplication.repository.UserRepository;
+import jakarta.annotation.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -21,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 
@@ -234,7 +234,61 @@ public class MessageService {
                     "Audio duration must be between 1 ms and 2 minutes");
         }
 
-    }
+
+        // find authenticated username
+        User sender=findUserOrThrow(authenticatedUsername);
+
+        //verify conversation membership
+        Conversation conversation = findConversationForParticipantOrThrow(
+                conversationId,
+                sender.getId()
+        );
+
+        // store actual audio file
+        StoredAudio storedAudio = audioStorageService.store(audio);
+
+        try{
+            //create message
+            Message message= new Message(
+                    null,sender,conversation
+            );
+
+            message.setMessageType(MessageType.VOICE);
+
+            //create attachment metadata
+            MessageAttachment attachment = new MessageAttachment();
+
+            attachment.setStorageKey(storedAudio.storageKey());
+            attachment.setOriginalFilename(storedAudio.originalFilename());
+            attachment.setContentType(storedAudio.contentType());
+            attachment.setFileSizeBytes(storedAudio.fileSizeBytes());
+            attachment.setDurationMillis(durationMillis);
+
+            //maintain both side of relationship
+            message.addAttachment(attachment);
+
+            // save message and attachment together
+
+            Message savedMessage = messageRepository.saveAndFlush(message);
+
+            //convert to response DTO
+            return toResponse(savedMessage);
+        }catch(RuntimeException exception){
+
+            //cleanup the stored file if persistence fails
+            try {
+                audioStorageService.delete(storedAudio.storageKey());
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
+            }
+        }
+
+
+
+
 }
 
 
