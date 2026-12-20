@@ -288,7 +288,61 @@ public class MessageService {
 
 
 
+    @Transactional(readOnly = true)
+    public AudioDownload getVoiceAudio(
+            String authenticatedUsername,
+            Long messageId
+    ) {
 
+        // 1. Find authenticated user
+        User currentUser = findUserOrThrow(authenticatedUsername);
+
+        // 2. Find message
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Message not found"
+                ));
+
+        // 3. Verify conversation membership
+        findConversationForParticipantOrThrow(
+                message.getConversation().getId(),
+                currentUser.getId()
+        );
+
+        // 4. Ensure this is a voice message
+        if (message.getMessageType() != MessageType.VOICE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This message is not a voice message"
+            );
+        }
+
+        // 5. Find audio attachment
+        if (message.getAttachments() == null ||
+                message.getAttachments().isEmpty()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Audio attachment not found"
+            );
+        }
+
+        MessageAttachment attachment = message.getAttachments().get(0);
+
+        // 6. Load actual file
+        Resource resource = audioStorageService.loadAsResource(
+                attachment.getStorageKey()
+        );
+
+        // 7. Return resource and metadata
+        return new AudioDownload(
+                resource,
+                attachment.getContentType(),
+                attachment.getOriginalFilename(),
+                attachment.getFileSizeBytes()
+        );
+    }
 }
 
 

@@ -1,8 +1,9 @@
 package com.example.messengerapplication.service;
 
-import jakarta.annotation.Resource;
+
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.PathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -54,7 +55,7 @@ public class AudioStorageService {
 
         String extension = AUDIO_TYPES.get(contentType);
 
-        String storageFile = UUID.randomUUID() + " " + extension;
+        String storageFile = UUID.randomUUID() + "." + extension;
 
 
         Path destination = storageLocation.resolve(storageFile).normalize();
@@ -178,7 +179,7 @@ public class AudioStorageService {
         }
 
 
-    public Resource loadFileAsResource(String storageKey) {
+    public Resource loadAsResource(String storageKey) {
 
         if (storageKey == null ||
                 !storageKey.matches(
@@ -203,7 +204,7 @@ public class AudioStorageService {
                     "Audio file not found"
             );
         }
-        return new PathResource(filePath);
+        return new FileSystemResource(filePath);
 
     }
 

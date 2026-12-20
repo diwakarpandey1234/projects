@@ -2,9 +2,12 @@ package com.example.messengerapplication.controller;
 
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
+import com.example.messengerapplication.service.AudioDownload;
 import com.example.messengerapplication.service.MessageService;
+import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +16,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 
 
 @RestController
@@ -139,6 +143,47 @@ public class MessageController {
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
+
+
+
+
+    @GetMapping(
+            value = "/{messageId}/audio",
+            produces = MediaType.APPLICATION_OCTET_STREAM_VALUE
+    )
+    public ResponseEntity<Resource> downloadVoiceMessage(
+
+            Authentication authentication,
+
+            @PathVariable Long messageId
+
+    ) {
+
+        AudioDownload audio = messageService.getVoiceAudio(
+                authentication.getName(),
+                messageId
+        );
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(audio.contentType())
+                )
+                .contentLength(audio.fileSizeBytes())
+                .header(
+                        "Content-Disposition",
+                        ContentDisposition.inline()
+                                .filename(
+                                        audio.originalFilename(),
+                                        StandardCharsets.UTF_8
+                                )
+                                .build()
+                                .toString()
+                )
+                .body(audio.resource());
+    }
+
+
+
 }
 
 
