@@ -6,7 +6,11 @@ spring:
     username: root
     password: password
     driver-class-name: com.mysql.cj.jdbc.Driver
-
+  spring:
+    servlet:
+      multipart:
+        max-file-size: 10MB
+        max-request-size: 11MB
   jpa:
     hibernate:
       ddl-auto: update

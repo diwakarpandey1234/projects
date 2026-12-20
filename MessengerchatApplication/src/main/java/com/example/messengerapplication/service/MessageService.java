@@ -9,6 +9,7 @@ import com.example.messengerapplication.model.Message;
 import com.example.messengerapplication.model.MessageStatus;
 import com.example.messengerapplication.model.User;
 import com.example.messengerapplication.repository.ConversationRepository;
+import com.example.messengerapplication.repository.MessageAttachmentRepository;
 import com.example.messengerapplication.repository.MessageRepository;
 import com.example.messengerapplication.repository.UserRepository;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collections;
@@ -28,15 +30,19 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final UserRepository userRepository;
+    private final MessageAttachmentRepository attachmentRepository;
+    private final AudioStorageService audioStorageService;
 
     public MessageService(
             MessageRepository messageRepository,
             ConversationRepository conversationRepository,
-            UserRepository userRepository
+            UserRepository userRepository, MessageAttachmentRepository attachmentRepository, AudioStorageService audioStorageService
     ) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.audioStorageService = audioStorageService;
     }
 
     @Transactional
@@ -209,6 +215,24 @@ public class MessageService {
 
         }
 
+
+    }
+
+
+
+    public MessageResponse sendVoiceMessage(
+            String authenticatedUsername,
+            Long conversationId,
+            MultipartFile audio,
+            Long durationMillis
+    ){
+
+        if(durationMillis == null
+        || durationMillis <1 ||
+        durationMillis > 120000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Audio duration must be between 1 ms and 2 minutes");
+        }
 
     }
 }
