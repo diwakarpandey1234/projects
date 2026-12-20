@@ -1,5 +1,6 @@
 package com.example.messengerapplication.service;
 
+import com.example.messengerapplication.DTO.AttachmentResponse;
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.DTO.UnreadCountResponse;
@@ -17,6 +18,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Collections;
+import java.util.List;
 
 @Service
 public class MessageService {
@@ -154,6 +158,18 @@ public class MessageService {
     }
 
     private MessageResponse toResponse(Message message) {
+        List<AttachmentResponse> attachments = message.getAttachments()
+                .stream()
+                .map(attachment -> new AttachmentResponse(
+                        attachment.getId(),
+                        attachment.getOriginalFilename(),
+                        attachment.getContentType(),
+                        attachment.getFileSizeBytes(),
+                        attachment.getDurationMillis(),
+                        "/api/v1/messages/" + message.getId() + "/audio"
+                ))
+                .toList();
+
         return new MessageResponse(
                 message.getId(),
                 message.getConversation().getId(),
@@ -161,7 +177,9 @@ public class MessageService {
                 message.getSender().getUsername(),
                 message.getContent(),
                 message.getCreatedAt(),
-                message.getStatus()
+                message.getStatus(),
+                message.getMessageType(),
+                attachments
         );
     }
 

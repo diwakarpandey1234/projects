@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Setter
 @Getter
@@ -20,4 +21,8 @@ public class MessageResponse {
     private final String content;
     private final LocalDateTime createdAt;
     private final MessageStatus status;
+
+    private final MessageType messageType;
+
+    private final List<AttachmentResponse> attachments;
 }

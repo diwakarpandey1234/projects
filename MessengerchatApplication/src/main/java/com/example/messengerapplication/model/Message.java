@@ -6,6 +6,8 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Getter
@@ -26,7 +28,7 @@ public class Message {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable=false, length = 1000)
+    @Column(nullable=true, length = 1000)
     private String content;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -57,17 +59,35 @@ public class Message {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
-        this.status = MessageStatus.SENT;
+
+        if (this.status == null) {
+            this.status = MessageStatus.SENT;
+        }
+
+        if (this.messageType == null) {
+            this.messageType = MessageType.TEXT;
+        }
     }
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MessageType messageType = MessageType.TEXT;
 
-    @OneToOne(
+    @OneToMany(
             mappedBy = "message",
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
-    private MessageAttachment attachment;
+    @OrderBy("id ASC")
+    private List<MessageAttachment> attachments=new ArrayList<>();
+
+    public void addAttachment(MessageAttachment attachment) {
+        attachments.add(attachment);
+        attachment.setMessage(this);
+    }
+
+    public void removeAttachment(MessageAttachment attachment) {
+        attachments.remove(attachment);
+        attachment.setMessage(null);
+    }
 }
