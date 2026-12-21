@@ -9,8 +9,7 @@ import com.example.messengerapplication.repository.ConversationRepository;
 import com.example.messengerapplication.repository.MessageAttachmentRepository;
 import com.example.messengerapplication.repository.MessageRepository;
 import com.example.messengerapplication.repository.UserRepository;
-import jakarta.annotation.Resource;
-import org.springframework.core.io.UrlResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -20,8 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.file.Path;
-import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -331,7 +328,7 @@ public class MessageService {
         MessageAttachment attachment = message.getAttachments().get(0);
 
         // 6. Load actual file
-        Resource resource = audioStorageService.loadAsResource(
+        Resource resource =  audioStorageService.loadAsResource(
                 attachment.getStorageKey()
         );
 

@@ -1,7 +1,7 @@
 package com.example.messengerapplication.service;
 
-import jakarta.annotation.Resource;
-import org.springframework.stereotype.Service;
+import org.springframework.core.io.Resource;
+
 
 
 public record AudioDownload (

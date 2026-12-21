@@ -4,8 +4,8 @@ import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.service.AudioDownload;
 import com.example.messengerapplication.service.MessageService;
-import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
@@ -147,10 +147,7 @@ public class MessageController {
 
 
 
-    @GetMapping(
-            value = "/{messageId}/audio",
-            produces = MediaType.APPLICATION_OCTET_STREAM_VALUE
-    )
+    @GetMapping("/{messageId}/audio")
     public ResponseEntity<Resource> downloadVoiceMessage(
 
             Authentication authentication,
