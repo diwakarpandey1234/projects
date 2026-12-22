@@ -27,7 +27,6 @@ app:
     image-dir: ./storage/images
 
 
-
 #app:
 #  jwt:
 #    secret: "bXlTdXBlclNlY3JldEtleUZvckp3dFRva2VuR2VuZXJhdGlvbjEyMzQ1Njc4OTA="

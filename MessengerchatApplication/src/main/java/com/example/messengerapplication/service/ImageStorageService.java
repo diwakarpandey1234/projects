@@ -2,6 +2,8 @@ package com.example.messengerapplication.service;
 
 
 import jakarta.validation.constraints.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -22,8 +24,14 @@ import java.util.UUID;
 
 
 
+
+
+
 @Service
 public class ImageStorageService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(ImageStorageService.class);
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024;
     private static final long MAX_PIXELS = 20000000L;
@@ -45,7 +53,9 @@ public class ImageStorageService {
 
     public StoredImage store(MultipartFile file) throws IOException {
 
+        log.info("file validation called");
         validateFile(file);
+        log.info("file validation completed");
 
         Path temporaryFile = null;
         try {
@@ -75,16 +85,16 @@ public class ImageStorageService {
 
                     throw new ResponseStatusException(
                             HttpStatus.BAD_REQUEST,
-                            "Image dimensions are too large"
+                            "Image dimensions are not compatible"
                     );
-
+                }
 
                     image = reader.read(0);
                     if (image == null) {
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image is empty");
                     }
 
-                }
+
 
                 }finally {
                 reader.dispose();

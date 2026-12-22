@@ -9,6 +9,7 @@ import com.example.messengerapplication.repository.ConversationRepository;
 import com.example.messengerapplication.repository.MessageAttachmentRepository;
 import com.example.messengerapplication.repository.MessageRepository;
 import com.example.messengerapplication.repository.UserRepository;
+import org.jspecify.annotations.NonNull;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -177,7 +178,7 @@ public class MessageService {
 
 
 
-    private Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
+    private @NonNull Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
         Conversation conversation = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
 
@@ -413,7 +414,7 @@ public class MessageService {
             String authenticatedUsername,
             Long conversationId,
             MultipartFile image
-    ) {
+    ) throws IOException {
 
         User sender = findUserOrThrow(authenticatedUsername);
 
@@ -463,6 +464,8 @@ public class MessageService {
             throw exception;
         }
     }
+
+
 
 
 
