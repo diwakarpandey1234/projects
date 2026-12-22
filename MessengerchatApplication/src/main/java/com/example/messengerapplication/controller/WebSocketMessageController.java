@@ -57,6 +57,9 @@ public class WebSocketMessageController {
         );
     }
 
+
+
+
     @MessageMapping("/conversations/{conversationId}/typing")
     public void typing(
             @DestinationVariable Long conversationId,
@@ -83,5 +86,8 @@ public class WebSocketMessageController {
         );
 
     }
+
+
+
 }
 

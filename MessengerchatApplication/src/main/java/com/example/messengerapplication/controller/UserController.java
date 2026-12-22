@@ -8,6 +8,7 @@ import com.example.messengerapplication.repository.UserRepository;
 import com.example.messengerapplication.service.UserProfileService;
 import com.example.messengerapplication.service.UserSearchService;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -32,8 +33,11 @@ public class UserController {
         this.userRepository = userRepository;
     }
 
+
+
+
     @GetMapping("/me")
-    public UserProfileResponse getMyProfile(Authentication authentication) {
+    public UserProfileResponse getMyProfile(@NonNull Authentication authentication) {
         String username = authentication.getName();
         User user = userRepository.findByUsernameIgnoreCase(username);
         if (user == null) {
@@ -48,17 +52,24 @@ public class UserController {
         );
     }
 
+
+
+
     @PutMapping("/me")
     public UserProfileResponse updateMyProfile(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @Valid @RequestBody UpdateProfileRequest request
     ) {
         return userProfileService.updateUserProfile(authentication.getName(), request);
     }
 
+
+
+
+
     @GetMapping("/search")
     public Page<UserSearchResponseDTO> searchUser(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @RequestParam String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
@@ -70,4 +81,9 @@ public class UserController {
                 size
         );
     }
+
+
+
+
+
 }

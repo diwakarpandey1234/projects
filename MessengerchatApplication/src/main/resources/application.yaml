@@ -24,6 +24,7 @@ spring:
 app:
   storage:
     audio-dir: ./storage/audio
+    image-dir: ./storage/images
 
 
 

@@ -3,20 +3,23 @@ package com.example.messengerapplication.controller;
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.service.AudioDownload;
+import com.example.messengerapplication.service.ImageDownload;
 import com.example.messengerapplication.service.MessageService;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.NonNull;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+
+
+
+
 
 
 @RestController
@@ -32,6 +35,9 @@ public class MessageController {
         this.messagingTemplate = messagingTemplate;
     }
 
+
+
+
     // Every change to a message (new / delivered / read) is pushed to the
     // conversation topic so both participants update live.
     private void broadcast(Long conversationId, MessageResponse response) {
@@ -41,9 +47,12 @@ public class MessageController {
         );
     }
 
+
+
+
     @PostMapping
     public ResponseEntity<MessageResponse> sendMessage(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId,
             @Valid @RequestBody SendMessageRequest request) {
 
@@ -63,11 +72,13 @@ public class MessageController {
 
 
 
+
+
     @GetMapping
     public ResponseEntity<
             Page<MessageResponse>
             > getConversationMessages(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -84,9 +95,11 @@ public class MessageController {
 
 
 
+
+
     @PatchMapping("/{messageId}/read")
     public ResponseEntity<MessageResponse> markMessageAsRead(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId,
             @PathVariable Long messageId) {
 
@@ -102,9 +115,12 @@ public class MessageController {
     }
 
 
+
+
+
     @PatchMapping("/{messageId}/delivered")
     public ResponseEntity<MessageResponse> markAsDelivered(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId,
             @PathVariable Long messageId) {
         MessageResponse response = messageService.markAsDelivered(
@@ -119,12 +135,14 @@ public class MessageController {
     }
 
 
+
+
     @PostMapping(
             value = "/voice",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<MessageResponse> sendVoiceMessage(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId,
             @RequestParam("audio") MultipartFile audio,
             @RequestParam("durationMillis") Long durationMillis
@@ -150,7 +168,7 @@ public class MessageController {
     @GetMapping("/{messageId}/audio")
     public ResponseEntity<Resource> downloadVoiceMessage(
 
-            Authentication authentication,
+            @NonNull Authentication authentication,
 
             @PathVariable Long messageId
 
@@ -178,6 +196,80 @@ public class MessageController {
                 )
                 .body(audio.resource());
     }
+
+
+
+
+    @PostMapping(
+            value = "/image",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<MessageResponse> sendImageMessage(
+
+            @NonNull Authentication authentication,
+
+            @PathVariable Long conversationId,
+
+            @RequestParam("image") MultipartFile image
+
+    ) {
+
+        MessageResponse response =
+                messageService.sendImageMessage(
+                        authentication.getName(),
+                        conversationId,
+                        image
+                );
+
+        broadcast(conversationId, response);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+
+
+
+
+    @GetMapping("/{messageId}/image")
+    public ResponseEntity<Resource> downloadImage(
+
+            Authentication authentication,
+
+            @PathVariable Long conversationId,
+
+            @PathVariable Long messageId
+
+    ) {
+
+        ImageDownload image = messageService.getImage(
+                authentication.getName(),
+                conversationId,
+                messageId
+        );
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(image.contentType())
+                )
+                .contentLength(image.fileSizeBytes())
+                .header(
+                        "Content-Disposition",
+                        ContentDisposition.inline()
+                                .filename(
+                                        image.originalFilename(),
+                                        StandardCharsets.UTF_8
+                                )
+                                .build()
+                                .toString()
+                )
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(CacheControl.noStore())
+                .body(image.resource());
+    }
+
+
 
 
 

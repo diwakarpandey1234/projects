@@ -8,6 +8,7 @@ import com.example.messengerapplication.service.AuthService;
 import com.example.messengerapplication.service.JwtService;
 import com.example.messengerapplication.service.RefreshTokenService;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -34,6 +35,9 @@ public class AuthController {
         this.authenticationManager = authenticationManager;
 
     }
+
+
+
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(
@@ -77,7 +81,7 @@ public class AuthController {
 
 
 
-    private ResponseCookie createRefreshCookie(String token) {
+    private @NonNull ResponseCookie createRefreshCookie(String token) {
         return ResponseCookie.from("refreshToken", token)
                 .httpOnly(true)
                 .secure(false)
@@ -87,9 +91,12 @@ public class AuthController {
                 .build();
     }
 
+
+
+
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDTO> login(
-            @Valid @RequestBody LoginRequestDTO request) {
+            @Valid @RequestBody @NonNull LoginRequestDTO request) {
 
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(

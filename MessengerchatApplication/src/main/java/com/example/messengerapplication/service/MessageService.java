@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.List;
 
 @Service
@@ -29,18 +30,24 @@ public class MessageService {
     private final UserRepository userRepository;
     private final MessageAttachmentRepository attachmentRepository;
     private final AudioStorageService audioStorageService;
+    private final ImageStorageService imageStorageService;
+
 
     public MessageService(
             MessageRepository messageRepository,
             ConversationRepository conversationRepository,
-            UserRepository userRepository, MessageAttachmentRepository attachmentRepository, AudioStorageService audioStorageService
+            UserRepository userRepository, MessageAttachmentRepository attachmentRepository, AudioStorageService audioStorageService, ImageStorageService imageStorageService
     ) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
         this.attachmentRepository = attachmentRepository;
         this.audioStorageService = audioStorageService;
+        this.imageStorageService = imageStorageService;
     }
+
+
+
 
     @Transactional
     public MessageResponse sendMessage(
@@ -50,6 +57,10 @@ public class MessageService {
     ) {
         return sendMessage(authenticatedUsername, conversationId, sendMessageRequest.getContent());
     }
+
+
+
+
 
     @Transactional
     public MessageResponse sendMessage(
@@ -72,6 +83,11 @@ public class MessageService {
 
         return toResponse(savedMessage);
     }
+
+
+
+
+
 
     @Transactional(readOnly = true)
     public Page<MessageResponse> getConversationMessages(
@@ -99,6 +115,10 @@ public class MessageService {
         return messages.map(this::toResponse);
     }
 
+
+
+
+
     @Transactional(readOnly = true)
     public UnreadCountResponse getUnreadCount(
             String authenticatedUsername,
@@ -115,6 +135,9 @@ public class MessageService {
 
         return new UnreadCountResponse(conversationId, unreadCount);
     }
+
+
+
 
     @Transactional
     public MessageResponse markMessageAsRead(
@@ -140,6 +163,9 @@ public class MessageService {
         return toResponse(savedMessage);
     }
 
+
+
+
     private User findUserOrThrow(String username) {
         User user = userRepository.findByUsernameIgnoreCase(username);
         if (user == null) {
@@ -147,6 +173,9 @@ public class MessageService {
         }
         return user;
     }
+
+
+
 
     private Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
         Conversation conversation = conversationRepository.findById(conversationId)
@@ -160,7 +189,33 @@ public class MessageService {
         return conversation;
     }
 
+
+
+
     private MessageResponse toResponse(Message message) {
+
+        String downloadUrl;
+
+        if (message.getMessageType() == MessageType.VOICE) {
+
+            downloadUrl = "/api/v1/conversations/"
+                    + message.getConversation().getId()
+                    + "/messages/"
+                    + message.getId()
+                    + "/audio";
+
+        } else if (message.getMessageType() == MessageType.IMAGE) {
+
+            downloadUrl = "/api/v1/conversations/"
+                    + message.getConversation().getId()
+                    + "/messages/"
+                    + message.getId()
+                    + "/image";
+
+        } else {
+
+            downloadUrl = null;
+        }
         List<AttachmentResponse> attachments = message.getAttachments()
                 .stream()
                 .map(attachment -> new AttachmentResponse(
@@ -169,8 +224,9 @@ public class MessageService {
                         attachment.getContentType(),
                         attachment.getFileSizeBytes(),
                         attachment.getDurationMillis(),
-                        "/api/v1/messages/" + message.getId() + "/audio"
-                ))
+//                        "/api/v1/messages/" + message.getId() + "/audio"
+                        downloadUrl
+               ))
                 .toList();
 
         return new MessageResponse(
@@ -185,6 +241,8 @@ public class MessageService {
                 attachments
         );
     }
+
+
 
     @Transactional
     public MessageResponse markAsDelivered(String authenticatedUsername, Long conversationId, Long messageId) {
@@ -205,6 +263,9 @@ public class MessageService {
         return toResponse(messageRepository.save(message));
     }
 
+
+
+
     public void validateConversationMember(String name, Long conversationId) {
         Conversation conversation = conversationRepository.findById(conversationId).get();
         if(!conversation.getUserOne().getUsername().equals(name) &&  !conversation.getUserTwo().getUsername().equals(name)) {
@@ -224,6 +285,7 @@ public class MessageService {
             Long durationMillis
     ){
 
+        // verify duration
         if(durationMillis == null
         || durationMillis <1 ||
         durationMillis > 120000) {
@@ -285,6 +347,7 @@ public class MessageService {
 
 
 
+
     @Transactional(readOnly = true)
     public AudioDownload getVoiceAudio(
             String authenticatedUsername,
@@ -340,6 +403,133 @@ public class MessageService {
                 attachment.getFileSizeBytes()
         );
     }
+
+
+
+
+
+    @Transactional
+    public MessageResponse sendImageMessage(
+            String authenticatedUsername,
+            Long conversationId,
+            MultipartFile image
+    ) {
+
+        User sender = findUserOrThrow(authenticatedUsername);
+
+        Conversation conversation =
+                findConversationForParticipantOrThrow(
+                        conversationId,
+                        sender.getId()
+                );
+
+        // Store the actual image on disk.
+        StoredImage storedImage = imageStorageService.store(image);
+
+        try {
+
+            Message message = new Message(
+                    null,
+                    sender,
+                    conversation
+            );
+
+            message.setMessageType(MessageType.IMAGE);
+
+            MessageAttachment attachment = new MessageAttachment();
+
+            attachment.setStorageKey(storedImage.storageKey());
+            attachment.setOriginalFilename(storedImage.originalFilename());
+            attachment.setContentType(storedImage.contentType());
+            attachment.setFileSizeBytes(storedImage.fileSizeBytes());
+
+            // Connect attachment with parent message.
+            message.addAttachment(attachment);
+
+            // Save message and attachment metadata into MySQL.
+            Message savedMessage = messageRepository.saveAndFlush(message);
+
+            return toResponse(savedMessage);
+
+        } catch (RuntimeException exception) {
+
+            // Compensate if database persistence fails.
+            try {
+                imageStorageService.delete(storedImage.storageKey());
+            } catch (RuntimeException | IOException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
+        }
+    }
+
+
+
+
+
+    @Transactional(readOnly = true)
+    public ImageDownload getImage(
+            String authenticatedUsername,
+            Long conversationId,
+            Long messageId
+    ) throws IOException {
+
+        User currentUser = findUserOrThrow(authenticatedUsername);
+
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Message not found"
+                        )
+                );
+
+        Long actualConversationId = message.getConversation().getId();
+
+        if (!actualConversationId.equals(conversationId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Message not found"
+            );
+        }
+
+        findConversationForParticipantOrThrow(
+                conversationId,
+                currentUser.getId()
+        );
+
+        if (message.getMessageType() != MessageType.IMAGE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This is not an image message"
+            );
+        }
+
+        if (message.getAttachments() == null ||
+                message.getAttachments().isEmpty()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Image attachment not found"
+            );
+        }
+
+        MessageAttachment attachment =
+                message.getAttachments().get(0);
+
+        Resource resource = imageStorageService.loadFileAsResource(
+                attachment.getStorageKey()
+        );
+
+        return new ImageDownload(
+                resource,
+                attachment.getContentType(),
+                attachment.getOriginalFilename(),
+                attachment.getFileSizeBytes()
+        );
+    }
+
 }
 
 

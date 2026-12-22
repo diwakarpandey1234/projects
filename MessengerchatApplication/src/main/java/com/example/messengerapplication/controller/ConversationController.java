@@ -6,6 +6,7 @@ import com.example.messengerapplication.DTO.createConversationRequest;
 import com.example.messengerapplication.service.ConversationService;
 import com.example.messengerapplication.service.MessageService;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,10 +30,14 @@ public class ConversationController {
         this.messagingTemplate = messagingTemplate;
     }
 
+
+
+
+
     @PostMapping
     public ResponseEntity<ConversationResponse> createConversation(
-            Authentication authentication,
-            @Valid @RequestBody
+            @NonNull Authentication authentication,
+            @Valid @RequestBody @NonNull
             createConversationRequest conversationRequest) {
 
         ConversationService.CreateResult result = conversationService.createConversation(
@@ -57,10 +62,13 @@ public class ConversationController {
 
     }
 
+
+
+
     @GetMapping
     public ResponseEntity<Page<ConversationResponse>> getMyConversations(
 
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
@@ -73,9 +81,12 @@ public class ConversationController {
         return ResponseEntity.ok(conversations);
     }
 
+
+
+
     @GetMapping("/{conversationId}/unread-count")
     public ResponseEntity<UnreadCountResponse> getUnreadCount(
-            Authentication authentication,
+            @NonNull Authentication authentication,
             @PathVariable Long conversationId
     ) {
         UnreadCountResponse response = messageService.getUnreadCount(
@@ -85,4 +96,9 @@ public class ConversationController {
 
         return ResponseEntity.ok(response);
     }
+
+
+
+
+
 }

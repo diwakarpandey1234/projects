@@ -1,6 +1,7 @@
 package com.example.messengerapplication.service;
 
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.FileSystemResource;
@@ -17,6 +18,10 @@ import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+
+
+
+
 
 @Service
 public class AudioStorageService {
@@ -44,6 +49,8 @@ public class AudioStorageService {
      {
         this.storageLocation = Paths.get(storageDirectory).toAbsolutePath().normalize();
     }
+
+
 
     public StoredAudio store(MultipartFile file) {
         validateFile(file);
@@ -117,10 +124,12 @@ public class AudioStorageService {
             );
         }
 
-        contentType = contentType
-                .split(";")[0]
-                .trim()
-                .toLowerCase(Locale.ROOT);
+
+        int semi = contentType.indexOf(';');
+        if (semi >= 0) {
+            contentType = contentType.substring(0, semi);
+        }
+        contentType = contentType.trim().toLowerCase(Locale.ROOT);
 
         if (!AUDIO_TYPES.containsKey(contentType)) {
             throw new IllegalArgumentException(
@@ -129,7 +138,11 @@ public class AudioStorageService {
         }
     }
 
-    private String sanitizeFilename(String filename) {
+
+
+
+
+    private @NonNull String sanitizeFilename(String filename) {
 
         if(filename == null) {
             return "voice-message";
@@ -146,6 +159,8 @@ public class AudioStorageService {
 
         return sanitized;
     }
+
+
 
 
     public void delete(String storageKey) {
@@ -179,6 +194,9 @@ public class AudioStorageService {
         }
 
 
+
+
+
     public Resource loadAsResource(String storageKey) {
 
         if (storageKey == null ||
@@ -207,6 +225,9 @@ public class AudioStorageService {
         return new FileSystemResource(filePath);
 
     }
+
+
+
 
 
 }
