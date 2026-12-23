@@ -25,6 +25,7 @@ app:
   storage:
     audio-dir: ./storage/audio
     image-dir: ./storage/images
+    document-dir: ./storage/documents
 
 
 #app:

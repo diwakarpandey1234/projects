@@ -32,12 +32,13 @@ public class MessageService {
     private final MessageAttachmentRepository attachmentRepository;
     private final AudioStorageService audioStorageService;
     private final ImageStorageService imageStorageService;
+    private final DocumentStorageService documentStorageService;
 
 
     public MessageService(
             MessageRepository messageRepository,
             ConversationRepository conversationRepository,
-            UserRepository userRepository, MessageAttachmentRepository attachmentRepository, AudioStorageService audioStorageService, ImageStorageService imageStorageService
+            UserRepository userRepository, MessageAttachmentRepository attachmentRepository, AudioStorageService audioStorageService, ImageStorageService imageStorageService, DocumentStorageService documentStorageService
     ) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
@@ -45,9 +46,8 @@ public class MessageService {
         this.attachmentRepository = attachmentRepository;
         this.audioStorageService = audioStorageService;
         this.imageStorageService = imageStorageService;
+        this.documentStorageService = documentStorageService;
     }
-
-
 
 
     @Transactional
@@ -58,9 +58,6 @@ public class MessageService {
     ) {
         return sendMessage(authenticatedUsername, conversationId, sendMessageRequest.getContent());
     }
-
-
-
 
 
     @Transactional
@@ -84,10 +81,6 @@ public class MessageService {
 
         return toResponse(savedMessage);
     }
-
-
-
-
 
 
     @Transactional(readOnly = true)
@@ -117,9 +110,6 @@ public class MessageService {
     }
 
 
-
-
-
     @Transactional(readOnly = true)
     public UnreadCountResponse getUnreadCount(
             String authenticatedUsername,
@@ -136,8 +126,6 @@ public class MessageService {
 
         return new UnreadCountResponse(conversationId, unreadCount);
     }
-
-
 
 
     @Transactional
@@ -165,8 +153,6 @@ public class MessageService {
     }
 
 
-
-
     private User findUserOrThrow(String username) {
         User user = userRepository.findByUsernameIgnoreCase(username);
         if (user == null) {
@@ -174,8 +160,6 @@ public class MessageService {
         }
         return user;
     }
-
-
 
 
     private @NonNull Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
@@ -193,30 +177,34 @@ public class MessageService {
 
 
 
-    private MessageResponse toResponse(Message message) {
+    private @NonNull MessageResponse toResponse(@NonNull Message message) {
 
-        String downloadUrl;
 
-        if (message.getMessageType() == MessageType.VOICE) {
+        String downloadUrl = switch (message.getMessageType()) {
 
-            downloadUrl = "/api/v1/conversations/"
-                    + message.getConversation().getId()
-                    + "/messages/"
-                    + message.getId()
-                    + "/audio";
+            case VOICE ->
+                    "/api/v1/conversations/"
+                            + message.getConversation().getId()
+                            + "/messages/"
+                            + message.getId()
+                            + "/audio";
 
-        } else if (message.getMessageType() == MessageType.IMAGE) {
+            case IMAGE ->
+                    "/api/v1/conversations/"
+                            + message.getConversation().getId()
+                            + "/messages/"
+                            + message.getId()
+                            + "/image";
 
-            downloadUrl = "/api/v1/conversations/"
-                    + message.getConversation().getId()
-                    + "/messages/"
-                    + message.getId()
-                    + "/image";
+            case DOCUMENT ->
+                    "/api/v1/conversations/"
+                            + message.getConversation().getId()
+                            + "/messages/"
+                            + message.getId()
+                            + "/document";
 
-        } else {
-
-            downloadUrl = null;
-        }
+            default -> null;
+        };
         List<AttachmentResponse> attachments = message.getAttachments()
                 .stream()
                 .map(attachment -> new AttachmentResponse(
@@ -227,7 +215,7 @@ public class MessageService {
                         attachment.getDurationMillis(),
 //                        "/api/v1/messages/" + message.getId() + "/audio"
                         downloadUrl
-               ))
+                ))
                 .toList();
 
         return new MessageResponse(
@@ -242,6 +230,7 @@ public class MessageService {
                 attachments
         );
     }
+
 
 
 
@@ -269,8 +258,8 @@ public class MessageService {
 
     public void validateConversationMember(String name, Long conversationId) {
         Conversation conversation = conversationRepository.findById(conversationId).get();
-        if(!conversation.getUserOne().getUsername().equals(name) &&  !conversation.getUserTwo().getUsername().equals(name)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"user not belong to this converstion");
+        if (!conversation.getUserOne().getUsername().equals(name) && !conversation.getUserTwo().getUsername().equals(name)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "user not belong to this converstion");
 
         }
 
@@ -279,24 +268,25 @@ public class MessageService {
 
 
 
+
     public MessageResponse sendVoiceMessage(
             String authenticatedUsername,
             Long conversationId,
             MultipartFile audio,
             Long durationMillis
-    ){
+    ) {
 
         // verify duration
-        if(durationMillis == null
-        || durationMillis <1 ||
-        durationMillis > 120000) {
+        if (durationMillis == null
+                || durationMillis < 1 ||
+                durationMillis > 120000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Audio duration must be between 1 ms and 2 minutes");
         }
 
 
         // find authenticated username
-        User sender=findUserOrThrow(authenticatedUsername);
+        User sender = findUserOrThrow(authenticatedUsername);
 
         //verify conversation membership
         Conversation conversation = findConversationForParticipantOrThrow(
@@ -307,10 +297,10 @@ public class MessageService {
         // store actual audio file
         StoredAudio storedAudio = audioStorageService.store(audio);
 
-        try{
+        try {
             //create message
-            Message message= new Message(
-                    null,sender,conversation
+            Message message = new Message(
+                    null, sender, conversation
             );
 
             message.setMessageType(MessageType.VOICE);
@@ -333,7 +323,7 @@ public class MessageService {
 
             //convert to response DTO
             return toResponse(savedMessage);
-        }catch(RuntimeException exception){
+        } catch (RuntimeException exception) {
 
             //cleanup the stored file if persistence fails
             try {
@@ -343,10 +333,8 @@ public class MessageService {
             }
 
             throw exception;
-            }
         }
-
-
+    }
 
 
     @Transactional(readOnly = true)
@@ -392,7 +380,7 @@ public class MessageService {
         MessageAttachment attachment = message.getAttachments().get(0);
 
         // 6. Load actual file
-        Resource resource =  audioStorageService.loadAsResource(
+        Resource resource = audioStorageService.loadAsResource(
                 attachment.getStorageKey()
         );
 
@@ -404,9 +392,6 @@ public class MessageService {
                 attachment.getFileSizeBytes()
         );
     }
-
-
-
 
 
     @Transactional
@@ -464,8 +449,6 @@ public class MessageService {
             throw exception;
         }
     }
-
-
 
 
 
@@ -533,6 +516,154 @@ public class MessageService {
         );
     }
 
+
+
+
+
+
+    @Transactional
+    public MessageResponse sendDocumentMessage(
+            String authenticatedUsername,
+            Long conversationId,
+            MultipartFile document
+    ) {
+
+        // Step 1: Find authenticated user
+        User sender = findUserOrThrow(authenticatedUsername);
+
+        // Step 2: Verify conversation and membership
+        Conversation conversation =
+                findConversationForParticipantOrThrow(
+                        conversationId,
+                        sender.getId()
+                );
+
+        // Step 3: Store actual document on disk
+        StoredDocument storedDocument =
+                documentStorageService.store(document);
+
+        try {
+
+            // Step 4: Create message
+            Message message = new Message(
+                    null,
+                    sender,
+                    conversation
+            );
+
+            message.setMessageType(MessageType.DOCUMENT);
+
+            // Step 5: Create attachment metadata
+            MessageAttachment attachment = new MessageAttachment();
+
+            attachment.setStorageKey(storedDocument.storageKey());
+            attachment.setOriginalFilename(
+                    storedDocument.originalFilename()
+            );
+            attachment.setContentType(storedDocument.contentType());
+            attachment.setFileSizeBytes(
+                    storedDocument.fileSizeBytes()
+            );
+
+            // Step 6: Connect attachment with message
+            message.addAttachment(attachment);
+
+            // Step 7: Save message and attachment in database
+            Message savedMessage =
+                    messageRepository.saveAndFlush(message);
+
+            // Step 8: Convert entity into response DTO
+            return toResponse(savedMessage);
+
+        } catch (RuntimeException exception) {
+
+            // If database saving or response mapping fails,
+            // try to delete the already-stored document.
+            try {
+                documentStorageService.delete(
+                        storedDocument.storageKey()
+                );
+            } catch (RuntimeException cleanupException) {
+
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
+        }
+    }
+
+
+
+
+    @Transactional(readOnly = true)
+    public DocumentDownload getDocument(
+            String authenticatedUsername,
+            Long conversationId,
+            Long messageId
+    ) {
+
+        // Step 1: Find authenticated user
+        User currentUser = findUserOrThrow(authenticatedUsername);
+
+        // Step 2: Find message
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Message not found"
+                        )
+                );
+
+        // Step 3: Verify message belongs to requested conversation
+        if (!message.getConversation().getId().equals(conversationId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Message not found in this conversation"
+            );
+        }
+
+        // Step 4: Verify conversation membership
+        findConversationForParticipantOrThrow(
+                conversationId,
+                currentUser.getId()
+        );
+
+        // Step 5: Verify message type
+        if (message.getMessageType() != MessageType.DOCUMENT) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This message is not a document message"
+            );
+        }
+
+        // Step 6: Check attachment exists
+        if (message.getAttachments() == null ||
+                message.getAttachments().isEmpty()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Document attachment not found"
+            );
+        }
+
+        // Step 7: Get attachment metadata
+        MessageAttachment attachment =
+                message.getAttachments().get(0);
+
+        // Step 8: Load actual document from disk
+        Resource resource =
+                documentStorageService.loadAsResource(
+                        attachment.getStorageKey()
+                );
+
+        // Step 9: Return document information
+        return new DocumentDownload(
+                resource,
+                attachment.getContentType(),
+                attachment.getOriginalFilename(),
+                attachment.getFileSizeBytes()
+        );
+    }
 }
 
 
