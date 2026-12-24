@@ -70,6 +70,19 @@ public class CallService {
                     "You are not a member of this conversation"
             );
         }
+
+
+
+        if(!receiver.getId().equals(callSignalRequest.receiverId())){
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid receiver for this conversation"
+            );
+        }
+
+
+
+
     }
 
 
