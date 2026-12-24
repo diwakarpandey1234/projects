@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.Set;
 
 @Service
@@ -148,7 +147,7 @@ public class CallService {
 
         verifyReceiver(call, receiver);
 
-        if(callSignalRequest.getStatus()!=CallStatus.RINGING){
+        if(call.getStatus()!=CallStatus.RINGING){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "call is no longer ringing"
@@ -186,6 +185,177 @@ public class CallService {
 
 
 
+    // send sdp request
+    @Transactional
+    public void sendOffer(
+            String username,
+            CallSignalRequest callSignalRequest
+    ){
+
+
+        User sender=findUser(username);
+        CallSession call=findCall(callSignalRequest.callId());
+        verifyParticipant(call, sender);
+
+        requireAccepted(call);
+
+        if(callSignalRequest.sdp()==null ||
+                callSignalRequest.sdp().isBlank() ||
+                callSignalRequest.sdp().length()>100000
+        ){
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid SDP offer"
+            );
+        }
+
+        sendToOtherParticipant(
+                call,
+                sender,
+                createEvent(
+                        call,
+                        CallSignalType.OFFER,
+                        callSignalRequest.sdp(),
+                        null, null, null
+                )
+        );
+    }
+
+
+
+
+
+
+
+
+    // 6. FORWARD ICE CANDIDATE
+    @Transactional
+    public void sendIceCandidate(
+            String username,
+            CallSignalRequest request
+    ) {
+
+        User sender = findUser(username);
+
+        CallSession call = findCall(request.callId());
+
+        verifyParticipant(call, sender);
+        requireAccepted(call);
+
+        if(request.candidate()==null ||
+           request.candidate().isBlank() ||
+           request.candidate().length()>100000){
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid candidate request");
+        }
+
+        sendToOtherParticipant(
+                call,
+                sender,
+                createEvent(
+                        call,
+                        CallSignalType.ICE_CANDIDATE,
+                        null,
+                        request.candidate(),
+                        request.sdpMid(),
+                        request.sdpMLineIndex()
+                )
+        );
+
+    }
+
+
+
+
+
+
+
+    @Transactional
+    public void sendAnswer(
+            String username,
+            CallSignalRequest callSignalRequest
+    ){
+
+        User sender=findUser(username);
+        CallSession call=findCall(callSignalRequest.callId());
+
+        verifyParticipant(call, sender);
+        requireAccepted(call);
+
+        if (callSignalRequest.sdp() == null || callSignalRequest.sdp().isBlank()
+                || callSignalRequest.sdp().length() > 100_000) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid SDP answer"
+            );
+        }
+
+
+        sendToOtherParticipant(
+                call,
+                sender,
+                createEvent(
+                        call,
+                        CallSignalType.ANSWER,
+                        callSignalRequest.sdp(),
+                        null, null, null
+                )
+        );
+
+
+    }
+
+
+
+
+
+    // end call
+    @Transactional
+    public void endcall(
+            String username,
+            CallSignalRequest callSignalRequest
+    ){
+
+    }
+
+
+
+
+
+    private void requireAccepted(CallSession call){
+
+          if(!call.getStatus().equals(CallStatus.ACCEPTED)){
+              throw new ResponseStatusException(
+                      HttpStatus.CONFLICT,
+                      "call is no longer accepting"
+              );
+          }
+    }
+
+
+
+
+
+    private void verifyParticipant(CallSession call, User participant){
+
+        boolean participantExists = call.getReceiver().getId().equals(participant.getId())||
+                                    call.getCaller().getId().equals(participant.getId());
+
+        if(!participantExists){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "You are not a member of this conversation"
+            );
+        }
+
+
+    }
+
+
+
+
+
 
     private void verifyReceiver(CallSession call, User receiver){
 
@@ -199,6 +369,51 @@ public class CallService {
 
          }
     }
+
+
+
+
+
+
+
+
+
+    // 3. REJECT CALL
+    @Transactional
+    public void rejectCall(
+            String username,
+            CallSignalRequest request
+    ) {
+
+        User receiver = findUser(username);
+
+        CallSession call = findCall(request.callId());
+
+        verifyReceiver(call, receiver);
+
+        if (call.getStatus() != CallStatus.RINGING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Call is no longer ringing"
+            );
+        }
+
+        call.setStatus(CallStatus.REJECTED);
+        call.setEndedAt(LocalDateTime.now());
+
+        callSessionRepository.save(call);
+
+        sendToUser(
+                call.getCaller().getUsername(),
+                createEvent(
+                        call,
+                        CallSignalType.CALL_REJECTED,
+                        null, null, null, null
+                )
+        );
+    }
+
+
 
 
 
@@ -223,6 +438,8 @@ public class CallService {
                         "Call not found"
                 ));
     }
+
+
 
 
 
@@ -254,6 +471,11 @@ public class CallService {
     }
 
 
+
+
+
+
+
     private void sendToUser(
             String username,
             CallEventResponse event
@@ -265,6 +487,10 @@ public class CallService {
                 event
         );
     }
+
+
+
+
 
 
 
