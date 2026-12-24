@@ -14,6 +14,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -125,6 +126,106 @@ public class CallService {
 
         sendToUser(receiver.getUsername(), event);
     }
+
+
+
+
+
+
+
+
+
+    // accept call
+    @Transactional
+    public void acceptCall(
+            String username,
+            CallSignalRequest callSignalRequest
+    ){
+
+
+        User receiver=findUser(username);
+        CallSession call=findCall(callSignalRequest.callId());
+
+        verifyReceiver(call, receiver);
+
+        if(callSignalRequest.getStatus()!=CallStatus.RINGING){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "call is no longer ringing"
+            );
+        }
+
+        if (callSessionRepository.existsActiveCall(
+                receiver.getId(), ACTIVE_STATUS)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "You already have another active call"
+            );
+        }
+
+
+        call.setStatus(CallStatus.ACCEPTED);
+        call.setAcceptedAt(LocalDateTime.now());
+
+        callSessionRepository.save(call);
+
+        sendToUser(
+                call.getCaller().getUsername(),
+                createEvent(
+                        call,
+                        CallSignalType.CALL_ACCEPTED,
+                        null, null, null, null
+                )
+        );
+
+    }
+
+
+
+
+
+
+
+    private void verifyReceiver(CallSession call, User receiver){
+
+
+         if(!receiver.getId().equals(call.getReceiver().getId())){
+             throw new ResponseStatusException(
+                     HttpStatus.FORBIDDEN,
+                     "Only receivers can accept calls"
+             );
+
+
+         }
+    }
+
+
+
+
+
+
+
+
+
+    private CallSession findCall(String callId) {
+
+        if (callId == null || callId.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Call ID is required"
+            );
+        }
+
+        return callSessionRepository.findByCallId(callId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Call not found"
+                ));
+    }
+
+
+
 
 
 

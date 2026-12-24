@@ -4,6 +4,9 @@ package com.example.messengerapplication.DTO;
 
 import com.example.messengerapplication.model.CallType;
 import com.example.messengerapplication.model.CallSignalType;
+import lombok.Getter;
+import lombok.Setter;
+
 
 public record CallSignalRequest(
 
