@@ -14,8 +14,14 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Set;
+
+
+
+
+
 
 @Service
 public class CallService {
@@ -36,6 +42,8 @@ public class CallService {
         this.conversationRepository = conversationRepository;
         this.callSessionRepository = callSessionRepository;
     }
+
+
 
 
 
@@ -310,6 +318,8 @@ public class CallService {
 
 
 
+
+
     // end call
     @Transactional
     public void endcall(
@@ -317,7 +327,50 @@ public class CallService {
             CallSignalRequest callSignalRequest
     ){
 
+        User  sender=findUser(username);
+        CallSession call=findCall(callSignalRequest.callId());
+        verifyParticipant(call, sender);
+       // requireAccepted(call);
+
+        if (!ACTIVE_STATUS.contains(call.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Call has already ended"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        call.setStatus(CallStatus.ENDED);
+        call.setEndedAt(now);
+
+        if(call.getAcceptedAt()==null){
+
+            call.setDurationSeconds(
+                    Duration.between(
+                            call.getAcceptedAt(),now
+                    ).getSeconds()
+            );
+        }else {
+            call.setDurationSeconds(0L);
+        }
+
+
+        callSessionRepository.save(call);
+
+        sendToOtherParticipant(
+                call,
+                sender,
+                createEvent(
+                        call,
+                        CallSignalType.CALL_ENDED,
+                        null, null, null, null
+                )
+        );
+
     }
+
+
 
 
 
@@ -490,6 +543,21 @@ public class CallService {
 
 
 
+
+
+
+    private void sendToOtherParticipant(
+            CallSession call,
+            User sender,
+            CallEventResponse event
+    ) {
+
+        User receiver = call.getCaller().getId().equals(sender.getId())
+                ? call.getReceiver()
+                : call.getCaller();
+
+        sendToUser(receiver.getUsername(), event);
+    }
 
 
 
