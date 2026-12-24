@@ -2,9 +2,11 @@ package com.example.messengerapplication.service;
 
 
 import org.apache.tika.Tika;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,8 +22,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
-import static org.apache.commons.io.FilenameUtils.getExtension;
 
 @Service
 public class DocumentStorageService {
@@ -83,7 +85,7 @@ public class DocumentStorageService {
         try (InputStream inputStream = file.getInputStream()) {
             detectedType = tika.detect(inputStream, originalFilename);
         } catch (IOException exception) {
-            log.error("Could not inspect uploaded document", exception);
+            logger.error("Could not inspect uploaded document", exception);
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Could not read uploaded document"
@@ -105,6 +107,12 @@ public class DocumentStorageService {
             );
         }
 
+        String storageKey = UUID.randomUUID() + "." + extension;
+
+        Path destination = storageLocation
+                .resolve(storageKey)
+                .normalize();
+
         Path temporaryFile = null;
 
         try {
@@ -123,7 +131,7 @@ public class DocumentStorageService {
 
             Files.move(
                     temporaryFile,
-                    storageLocation,
+                    destination,
                     StandardCopyOption.ATOMIC_MOVE
             );
 
@@ -131,9 +139,9 @@ public class DocumentStorageService {
 
             long storedSize = Files.size(storageLocation);
 
-            log.info(
+            logger .info(
                     "Document stored successfully. Key={}, size={} bytes",
-                    storageKey,
+                    storageLocation,
                     storedSize
             );
 
@@ -171,19 +179,22 @@ public class DocumentStorageService {
 
 
 
-        public void delete(String storageKey) {
+    public void delete(String storageKey) {
 
             Path filePath = resolveSafePath(storageKey);
 
             try {
                 Files.deleteIfExists(filePath);
             } catch (IOException exception) {
-                log.error("Could not delete stored document", exception);
+                logger.error("Could not delete stored document", exception);
                 throw new IllegalStateException(
                         "Could not delete stored document", exception
                 );
             }
         }
+
+
+
 
     public Resource loadAsResource(
             String storageKey
@@ -198,8 +209,11 @@ public class DocumentStorageService {
             );
         }
 
-        return new org.springframework.core.io.FileSystemResource(filePath);
+        return new FileSystemResource(filePath);
     }
+
+
+
 
 
     private Path resolveSafePath(String storageKey) {
@@ -226,6 +240,9 @@ public class DocumentStorageService {
     }
 
 
+
+
+
     private void validateFile(MultipartFile file) {
 
         if (file == null || file.isEmpty()) {
@@ -245,7 +262,9 @@ public class DocumentStorageService {
 
 
 
-    private String getExtension(String filename) {
+
+
+    private @NonNull String getExtension(String filename) {
 
         int dotIndex = filename.lastIndexOf('.');
 
@@ -259,6 +278,10 @@ public class DocumentStorageService {
         return filename.substring(dotIndex + 1)
                 .toLowerCase(Locale.ROOT);
     }
+
+
+
+
 
     private String sanitizeFilename(String filename) {
 

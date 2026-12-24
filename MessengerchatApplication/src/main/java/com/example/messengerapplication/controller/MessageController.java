@@ -3,6 +3,7 @@ package com.example.messengerapplication.controller;
 import com.example.messengerapplication.DTO.MessageResponse;
 import com.example.messengerapplication.DTO.SendMessageRequest;
 import com.example.messengerapplication.service.AudioDownload;
+import com.example.messengerapplication.service.DocumentDownload;
 import com.example.messengerapplication.service.ImageDownload;
 import com.example.messengerapplication.service.MessageService;
 import jakarta.validation.Valid;
@@ -273,6 +274,73 @@ public class MessageController {
 
 
 
+    @PostMapping(
+            value = "/document",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<MessageResponse> sendDocumentMessage(
+            Authentication authentication,
+            @PathVariable Long conversationId,
+            @RequestParam("document") MultipartFile document
+    ) {
+
+        MessageResponse response = messageService.sendDocumentMessage(
+                authentication.getName(),
+                conversationId,
+                document
+        );
+
+        // Notify both conversation participants through STOMP
+        broadcast(conversationId, response);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+
+
+
+
+
+    @GetMapping("/{messageId}/document")
+    public ResponseEntity<Resource> downloadDocument(
+            Authentication authentication,
+            @PathVariable Long conversationId,
+            @PathVariable Long messageId
+    ) {
+
+        DocumentDownload document = messageService.getDocument(
+                authentication.getName(),
+                conversationId,
+                messageId
+        );
+
+        return ResponseEntity.ok()
+                .contentType(
+                        MediaType.parseMediaType(document.contentType())
+                )
+                .contentLength(document.fileSizeBytes())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(
+                                        document.originalFilename(),
+                                        StandardCharsets.UTF_8
+                                )
+                                .build()
+                                .toString()
+                )
+                .header(
+                        "X-Content-Type-Options",
+                        "nosniff"
+                )
+                .header(
+                        HttpHeaders.CACHE_CONTROL,
+                        "no-store"
+                )
+                .body(document.resource());
+    }
 
 }
 

@@ -4,7 +4,7 @@ import org.springframework.core.io.Resource;
 
 public record DocumentDownload (
         Resource resource,
-                                String contentType,
-                                String originalFilename,
-                                Long fileSizeBytes){
+        String contentType,
+        String originalFilename,
+        Long fileSizeBytes){
 }

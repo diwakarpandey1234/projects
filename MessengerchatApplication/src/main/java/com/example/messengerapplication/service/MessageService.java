@@ -50,6 +50,9 @@ public class MessageService {
     }
 
 
+
+
+
     @Transactional
     public MessageResponse sendMessage(
             String authenticatedUsername,
@@ -58,6 +61,9 @@ public class MessageService {
     ) {
         return sendMessage(authenticatedUsername, conversationId, sendMessageRequest.getContent());
     }
+
+
+
 
 
     @Transactional
@@ -81,6 +87,9 @@ public class MessageService {
 
         return toResponse(savedMessage);
     }
+
+
+
 
 
     @Transactional(readOnly = true)
@@ -153,6 +162,8 @@ public class MessageService {
     }
 
 
+
+
     private User findUserOrThrow(String username) {
         User user = userRepository.findByUsernameIgnoreCase(username);
         if (user == null) {
@@ -160,6 +171,8 @@ public class MessageService {
         }
         return user;
     }
+
+
 
 
     private @NonNull Conversation findConversationForParticipantOrThrow(Long conversationId, Long userId) {
