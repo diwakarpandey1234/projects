@@ -127,6 +127,7 @@ public class CallService {
 
         CallEventResponse event = createEvent(
                 savedCall,
+                receiver,
                 CallSignalType.INCOMING_CALL,
                 null, null, null, null
         );
@@ -181,6 +182,7 @@ public class CallService {
                 call.getCaller().getUsername(),
                 createEvent(
                         call,
+                        receiver,
                         CallSignalType.CALL_ACCEPTED,
                         null, null, null, null
                 )
@@ -222,6 +224,7 @@ public class CallService {
                 sender,
                 createEvent(
                         call,
+                        sender,
                         CallSignalType.OFFER,
                         callSignalRequest.sdp(),
                         null, null, null
@@ -263,6 +266,7 @@ public class CallService {
                 sender,
                 createEvent(
                         call,
+                        sender,
                         CallSignalType.ICE_CANDIDATE,
                         null,
                         request.candidate(),
@@ -305,6 +309,7 @@ public class CallService {
                 sender,
                 createEvent(
                         call,
+                        sender,
                         CallSignalType.ANSWER,
                         callSignalRequest.sdp(),
                         null, null, null
@@ -363,6 +368,7 @@ public class CallService {
                 sender,
                 createEvent(
                         call,
+                        sender,
                         CallSignalType.CALL_ENDED,
                         null, null, null, null
                 )
@@ -460,6 +466,7 @@ public class CallService {
                 call.getCaller().getUsername(),
                 createEvent(
                         call,
+                        receiver,
                         CallSignalType.CALL_REJECTED,
                         null, null, null, null
                 )
@@ -499,8 +506,11 @@ public class CallService {
 
 
 
+
+
     private CallEventResponse createEvent(
             CallSession call,
+            User eventSender,
             CallSignalType signalType,
             String sdp,
             String candidate,
@@ -511,8 +521,8 @@ public class CallService {
         return new CallEventResponse(
                 call.getCallId(),
                 call.getConversation().getId(),
-                call.getCaller().getId(),
-                call.getCaller().getUsername(),
+                eventSender.getId(),
+                eventSender.getUsername(),
                 call.getCallType(),
                 call.getStatus(),
                 signalType,
@@ -522,6 +532,7 @@ public class CallService {
                 sdpMLineIndex
         );
     }
+
 
 
 
